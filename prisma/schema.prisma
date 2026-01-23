@@ -59,6 +59,12 @@ model User {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
+  // Onboarding state
+  onboardingProgress   Json?     @default("{\"addTransaction\":false,\"uploadReceipt\":false,\"categorize\":false,\"viewInsight\":false,\"exportData\":false}")
+  onboardingDismissed  Boolean   @default(false)
+  onboardingMinimized  Boolean   @default(false)
+  isDemoUser           Boolean   @default(false)  // Marks if user has demo data loaded
+
   // User preferences
   country       String?
   state         String?

@@ -58,33 +58,44 @@ export async function GET(request: NextRequest) {
             : new Date(new Date().getFullYear(), 0, 1);
         const toDate = to ? parseDateInput(to, "end") : new Date();
 
-        // Fetch transactions
-        const transactions = await prisma.transaction.findMany({
-            where: {
-                userId: user.id,
-                date: {
-                    gte: fromDate,
-                    lte: toDate,
+        // Fetch transactions and aggregates in parallel
+        const [transactions, userData, aggregations] = await Promise.all([
+            prisma.transaction.findMany({
+                where: {
+                    userId: user.id,
+                    date: {
+                        gte: fromDate,
+                        lte: toDate,
+                    },
                 },
-            },
-            orderBy: { date: "asc" },
-        });
+                orderBy: { date: "asc" },
+            }),
+            prisma.user.findUnique({
+                where: { id: user.id },
+                select: { name: true, email: true },
+            }),
+            prisma.transaction.aggregate({
+                where: {
+                    userId: user.id,
+                    date: {
+                        gte: fromDate,
+                        lte: toDate,
+                    },
+                },
+                _sum: {
+                    taxAmount: true,
+                    totalAmount: true,
+                },
+            }),
+        ]);
 
-        // Fetch user for report header
-        const userData = await prisma.user.findUnique({
-            where: { id: user.id },
-            select: { name: true, email: true },
-        });
-
-        // Calculate summary
-        const totalTax = transactions.reduce(
-            (sum, t) => sum + parseFloat(t.taxAmount.toString()),
-            0
-        );
-        const totalSpent = transactions.reduce(
-            (sum, t) => sum + parseFloat(t.totalAmount.toString()),
-            0
-        );
+        // Use database-computed aggregates
+        const totalTax = aggregations._sum.taxAmount
+            ? parseFloat(aggregations._sum.taxAmount.toString())
+            : 0;
+        const totalSpent = aggregations._sum.totalAmount
+            ? parseFloat(aggregations._sum.totalAmount.toString())
+            : 0;
 
         // Group data based on groupBy parameter
         const groupedData = groupTransactions(transactions, groupBy);

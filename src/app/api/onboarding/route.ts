@@ -33,27 +33,20 @@ export async function GET(request: NextRequest) {
       return attachRequestId(rateLimitedResponse(rateLimitResult), requestId);
     }
 
-    // Check all onboarding conditions in parallel
-    const [
-      transactionCount,
-      receiptCount,
-      userData,
-      insightCount,
-      sampleDataCount,
-    ] = await Promise.all([
-      // Has at least 1 transaction
-      prisma.transaction.count({
-        where: { userId: user.id },
-        take: 1,
-      }),
-      // Has at least 1 receipt (transaction with receiptPath)
-      prisma.transaction.count({
-        where: {
-          userId: user.id,
-          receiptPath: { not: null },
-        },
-        take: 1,
-      }),
+    // Combine multiple queries for efficiency:
+    // - Single query for user data + transaction counts using raw aggregation
+    // - Separate query for insight runs (different model)
+    const [transactionStats, userData, insightCount] = await Promise.all([
+      // Single query with conditional counts for all transaction-related checks
+      prisma.$queryRaw<[{ total: bigint; with_receipt: bigint; demo: bigint }]>`
+        SELECT
+          COUNT(*) as total,
+          COUNT(*) FILTER (WHERE "receiptPath" IS NOT NULL) as with_receipt,
+          COUNT(*) FILTER (WHERE "description" LIKE '[DEMO]%') as demo
+        FROM "Transaction"
+        WHERE "userId" = ${user.id}
+        LIMIT 1
+      `,
       // Get user settings for tax rate
       prisma.user.findUnique({
         where: { id: user.id },
@@ -67,21 +60,14 @@ export async function GET(request: NextRequest) {
         },
         take: 1,
       }),
-      // Check if sample data has been loaded (transactions with [DEMO] prefix)
-      prisma.transaction.count({
-        where: {
-          userId: user.id,
-          description: { startsWith: "[DEMO]" },
-        },
-        take: 1,
-      }),
     ]);
 
-    const hasTransaction = transactionCount > 0;
-    const hasReceipt = receiptCount > 0;
+    const stats = transactionStats[0] || { total: BigInt(0), with_receipt: BigInt(0), demo: BigInt(0) };
+    const hasTransaction = Number(stats.total) > 0;
+    const hasReceipt = Number(stats.with_receipt) > 0;
     const hasTaxRate = userData?.defaultTaxRate !== null;
     const hasInsight = insightCount > 0;
-    const sampleDataLoaded = sampleDataCount > 0;
+    const sampleDataLoaded = Number(stats.demo) > 0;
     const allComplete = hasTransaction && hasReceipt && hasTaxRate && hasInsight;
 
     const status: OnboardingStatus = {

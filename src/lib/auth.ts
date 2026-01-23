@@ -32,7 +32,7 @@ export const authOptions: NextAuthOptions = {
             RateLimitConfig.auth
           );
           if (!rateLimit.success) {
-            return null;
+            throw new Error("RATE_LIMITED");
           }
         }
 

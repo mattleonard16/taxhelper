@@ -10,6 +10,7 @@ const errors: Record<string, string> = {
   Configuration: "There is a problem with the server configuration.",
   AccessDenied: "You do not have permission to sign in.",
   Verification: "The sign in link is no longer valid. It may have been used already or it may have expired.",
+  RATE_LIMITED: "Too many attempts. Please wait and try again.",
   Default: "An error occurred during sign in.",
 };
 
