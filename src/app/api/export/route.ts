@@ -134,6 +134,18 @@ export async function GET(request: NextRequest) {
                     category: t.type,
                 }));
 
+            const maxReceiptsRaw = process.env.EXPORT_MAX_RECEIPTS;
+            let maxReceipts = maxReceiptsRaw ? Number.parseInt(maxReceiptsRaw, 10) : 1000;
+            if (!Number.isFinite(maxReceipts) || maxReceipts <= 0) {
+                maxReceipts = 1000;
+            }
+            if (receiptsWithPaths.length > maxReceipts) {
+                return attachRequestId(
+                    ApiErrors.validation(`Too many receipts to export at once (max ${maxReceipts}). Please filter or select fewer transactions.`),
+                    requestId
+                );
+            }
+
             const receiptsWithContent = await Promise.all(
                 receiptsWithPaths.map(async (receipt) => {
                     try {

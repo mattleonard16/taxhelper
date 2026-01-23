@@ -1,25 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcrypt";
 import { prisma } from "@/lib/prisma";
+import { z } from "zod";
+
+const registerSchema = z.object({
+    email: z.string().email("Invalid email address"),
+    password: z.string().min(12, "Password must be at least 12 characters"),
+    name: z.string().optional(),
+});
 
 export async function POST(request: NextRequest) {
     try {
-        const { email, password, name } = await request.json();
+        const body = await request.json();
+        const parseResult = registerSchema.safeParse(body);
 
-        // Validation
-        if (!email || !password) {
+        if (!parseResult.success) {
+            const errors = parseResult.error.issues.map(i => i.message).join(", ");
             return NextResponse.json(
-                { error: "Email and password are required" },
+                { error: errors },
                 { status: 400 }
             );
         }
 
-        if (password.length < 3) {
-            return NextResponse.json(
-                { error: "Password must be at least 3 characters" },
-                { status: 400 }
-            );
-        }
+        const { email, password, name } = parseResult.data;
 
         // Check if user already exists
         const existingUser = await prisma.user.findUnique({

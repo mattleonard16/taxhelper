@@ -54,7 +54,11 @@ function SignInForm() {
       });
 
       if (result?.error) {
-        setError("Invalid email or password");
+        if (result.error === "RATE_LIMITED") {
+          setError("Too many attempts. Please wait and try again.");
+        } else {
+          setError("Invalid email or password");
+        }
         setLoading(false);
         return;
       }
@@ -93,7 +97,11 @@ function SignInForm() {
       });
 
       if (result?.error) {
-        setError("Dev login failed");
+        if (result.error === "RATE_LIMITED") {
+          setError("Too many attempts. Please wait and try again.");
+        } else {
+          setError("Dev login failed");
+        }
         setLoading(false);
         return;
       }

@@ -19,6 +19,31 @@ function makeRequest(url: string, formData: FormData): NextRequest {
     } as unknown as NextRequest;
 }
 
+// Magic byte prefixes for file type validation
+const MAGIC_BYTES = {
+    jpeg: new Uint8Array([0xFF, 0xD8, 0xFF]),
+    pdf: new Uint8Array([0x25, 0x50, 0x44, 0x46]), // %PDF
+    png: new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+};
+
+function createMockFile(name: string, type: string, content = 'test content'): File {
+    let prefix: Uint8Array;
+    if (type === 'image/jpeg') {
+        prefix = MAGIC_BYTES.jpeg;
+    } else if (type === 'application/pdf') {
+        prefix = MAGIC_BYTES.pdf;
+    } else if (type === 'image/png') {
+        prefix = MAGIC_BYTES.png;
+    } else {
+        prefix = new Uint8Array([]);
+    }
+    const textBytes = new TextEncoder().encode(content);
+    const combined = new Uint8Array(prefix.length + textBytes.length);
+    combined.set(prefix, 0);
+    combined.set(textBytes, prefix.length);
+    return new File([combined], name, { type });
+}
+
 // Mock dependencies
 vi.mock('@/lib/api-utils', () => ({
     getAuthUser: vi.fn(),
@@ -122,7 +147,7 @@ describe('Receipt Upload API', () => {
         vi.mocked(getAuthUser).mockResolvedValue({ id: 'user-1', email: 'test@test.com', name: 'Test' });
 
         const formData = new FormData();
-        const file = new File(['test image content'], 'receipt.jpg', { type: 'image/jpeg' });
+        const file = createMockFile('receipt.jpg', 'image/jpeg', 'test image content');
         formData.append('file', file);
         formData.append('type', 'SALES_TAX');
 
@@ -147,7 +172,7 @@ describe('Receipt Upload API', () => {
         vi.mocked(getAuthUser).mockResolvedValue({ id: 'user-1', email: 'test@test.com', name: 'Test' });
 
         const formData = new FormData();
-        const file = new File(['test'], 'receipt.jpg', { type: 'image/jpeg' });
+        const file = createMockFile('receipt.jpg', 'image/jpeg', 'test');
         formData.append('file', file);
         formData.append('ocrText', 'WALMART\nGroceries $25.00\nTAX $2.00\nTOTAL $27.00\n03/15/2024');
         formData.append('type', 'SALES_TAX');
@@ -171,7 +196,7 @@ describe('Receipt Upload API', () => {
         const { checkLLMRateLimit } = await import('@/lib/llm/rate-limiter');
 
         const formData = new FormData();
-        const file = new File(['test'], 'receipt.jpg', { type: 'image/jpeg' });
+        const file = createMockFile('receipt.jpg', 'image/jpeg', 'test');
         formData.append('file', file);
         formData.append('ocrText', 'CLEAR TEXT TOTAL $12.34');
         formData.append('ocrConfidence', '0.95');
@@ -212,7 +237,7 @@ describe('Receipt Upload API', () => {
         } as Response);
 
         const formData = new FormData();
-        const file = new File(['test image content'], 'receipt.jpg', { type: 'image/jpeg' });
+        const file = createMockFile('receipt.jpg', 'image/jpeg', 'test image content');
         formData.append('file', file);
         formData.append('ocrText', 'blurry text with no totals');
         formData.append('ocrConfidence', '0.2');
@@ -236,7 +261,7 @@ describe('Receipt Upload API', () => {
         vi.mocked(getAuthUser).mockResolvedValue({ id: 'user-1', email: 'test@test.com', name: 'Test' });
 
         const formData = new FormData();
-        const file = new File(['test'], 'receipt.pdf', { type: 'application/pdf' });
+        const file = createMockFile('receipt.pdf', 'application/pdf', 'test');
         formData.append('file', file);
         formData.append('ocrText', 'TARGET\nShopping $100.00\nTAX $8.25\nTOTAL $108.25\n03/20/2024');
 
@@ -270,7 +295,7 @@ describe('Receipt Upload API', () => {
         vi.setSystemTime(new Date('2024-03-15T12:00:00Z'));
 
         const formData = new FormData();
-        const file = new File(['async test'], 'receipt.jpg', { type: 'image/jpeg' });
+        const file = createMockFile('receipt.jpg', 'image/jpeg', 'async test');
         formData.append('file', file);
         formData.append('type', 'SALES_TAX');
 

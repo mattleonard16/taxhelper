@@ -18,7 +18,38 @@ import { summarizeReceiptItems } from '@/lib/receipt/receipt-ocr';
 import { extractReceiptData } from '@/lib/receipt/receipt-extraction';
 import { createReceiptJobRepository } from '@/lib/receipt/receipt-job-repository';
 import { storeReceiptBytes } from '@/lib/receipt/receipt-storage';
-import { TransactionType } from '@/lib/schemas';
+import { TransactionType, TransactionTypeSchema } from '@/lib/schemas';
+
+// Magic byte signatures for file type validation
+const MAGIC_BYTES: Record<string, number[][]> = {
+    'application/pdf': [[0x25, 0x50, 0x44, 0x46]], // %PDF
+    'image/jpeg': [[0xFF, 0xD8, 0xFF]],
+    'image/png': [[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]],
+    'image/gif': [[0x47, 0x49, 0x46, 0x38, 0x37, 0x61], [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]], // GIF87a, GIF89a
+    'image/webp': [[0x52, 0x49, 0x46, 0x46]], // RIFF (WebP container)
+    'image/heic': [[0x00, 0x00, 0x00]], // ftyp box (variable offset)
+};
+
+function validateMagicBytes(bytes: ArrayBuffer, mimeType: string): boolean {
+    const uint8 = new Uint8Array(bytes);
+    const signatures = MAGIC_BYTES[mimeType];
+
+    // HEIC/HEIF has ftyp box at variable offset, check for 'ftyp' at offset 4
+    if (mimeType === 'image/heic') {
+        return uint8.length > 11 &&
+            uint8[4] === 0x66 && uint8[5] === 0x74 &&
+            uint8[6] === 0x79 && uint8[7] === 0x70; // 'ftyp'
+    }
+
+    if (!signatures) {
+        // Unknown type, skip magic byte check but continue with other validations
+        return true;
+    }
+
+    return signatures.some(sig =>
+        sig.every((byte, i) => uint8[i] === byte)
+    );
+}
 
 export async function POST(request: NextRequest) {
     const requestId = getRequestId(request);
@@ -47,7 +78,18 @@ export async function POST(request: NextRequest) {
         const ocrTextValue = formData.get('ocrText');
         const ocrText = typeof ocrTextValue === 'string' ? ocrTextValue : null;
         const ocrConfidenceValue = formData.get('ocrConfidence');
-        const transactionType = (formData.get('type') as TransactionType) || 'OTHER';
+        const typeValue = formData.get('type');
+        let transactionType: TransactionType = 'OTHER';
+        if (typeof typeValue === 'string' && typeValue.trim() !== '') {
+            const parsedType = TransactionTypeSchema.safeParse(typeValue);
+            if (!parsedType.success) {
+                return attachRequestId(
+                    ApiErrors.validation('Invalid transaction type'),
+                    requestId
+                );
+            }
+            transactionType = parsedType.data;
+        }
 
         if (!file) {
             return attachRequestId(
@@ -79,6 +121,14 @@ export async function POST(request: NextRequest) {
 
         // Convert file to bytes once for OCR/LLM processing and storage
         const bytes = await file.arrayBuffer();
+
+        // Validate magic bytes to prevent spoofed MIME types
+        if (!validateMagicBytes(bytes, file.type)) {
+            return attachRequestId(
+                ApiErrors.validation('File content does not match declared type'),
+                requestId
+            );
+        }
 
         // Generate storage path first (needed for both modes)
         const extension = getFileExtension(file.name) || getExtensionFromMimeType(file.type);
@@ -171,6 +221,18 @@ export async function POST(request: NextRequest) {
             category: transactionType,
             filename,
         });
+
+        try {
+            await storeReceiptBytes(finalStoragePath, bytes);
+        } catch (error) {
+            logger.error('Failed to persist receipt bytes', {
+                requestId,
+                userId,
+                storagePath: finalStoragePath,
+                error,
+            });
+            return attachRequestId(ApiErrors.internal(), requestId);
+        }
 
         // Convert file to base64 for storage (in production, use cloud storage)
         const base64 = arrayBufferToBase64(bytes);

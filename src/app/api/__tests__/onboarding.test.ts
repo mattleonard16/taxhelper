@@ -6,9 +6,7 @@ import type { AuthenticatedUser } from "@/lib/api-utils";
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    transaction: {
-      count: vi.fn(),
-    },
+    $queryRaw: vi.fn(),
     user: {
       findUnique: vi.fn(),
     },
@@ -40,7 +38,7 @@ vi.mock("@/lib/api-utils", async () => {
 });
 
 let GET: typeof import("@/app/api/onboarding/route").GET;
-let prismaTransaction: { count: ReturnType<typeof vi.fn> };
+let prismaQueryRaw: ReturnType<typeof vi.fn>;
 let prismaUser: { findUnique: ReturnType<typeof vi.fn> };
 let prismaInsightRun: { count: ReturnType<typeof vi.fn> };
 let getAuthUserMock: ReturnType<typeof vi.fn>;
@@ -51,11 +49,11 @@ describe("onboarding API route", () => {
 
     const prismaModule = await import("@/lib/prisma");
     const prisma = prismaModule.prisma as unknown as {
-      transaction: typeof prismaTransaction;
+      $queryRaw: typeof prismaQueryRaw;
       user: typeof prismaUser;
       insightRun: typeof prismaInsightRun;
     };
-    prismaTransaction = prisma.transaction;
+    prismaQueryRaw = prisma.$queryRaw;
     prismaUser = prisma.user;
     prismaInsightRun = prisma.insightRun;
 
@@ -82,8 +80,8 @@ describe("onboarding API route", () => {
     const user: AuthenticatedUser = { id: "user_1" };
     getAuthUserMock.mockResolvedValue(user);
 
-    // No transactions
-    prismaTransaction.count.mockResolvedValue(0);
+    // No transactions (raw query returns counts as bigints)
+    prismaQueryRaw.mockResolvedValue([{ total: BigInt(0), with_receipt: BigInt(0), demo: BigInt(0) }]);
     // No tax rate set
     prismaUser.findUnique.mockResolvedValue({ defaultTaxRate: null });
     // No insights
@@ -109,11 +107,8 @@ describe("onboarding API route", () => {
     const user: AuthenticatedUser = { id: "user_1" };
     getAuthUserMock.mockResolvedValue(user);
 
-    // Has transactions (first count for transactions, second for receipts, third for demo)
-    prismaTransaction.count
-      .mockResolvedValueOnce(5)   // transactions
-      .mockResolvedValueOnce(1)   // receipts
-      .mockResolvedValueOnce(0);  // demo transactions
+    // Has transactions (raw query returns counts as bigints)
+    prismaQueryRaw.mockResolvedValue([{ total: BigInt(5), with_receipt: BigInt(1), demo: BigInt(0) }]);
 
     // Tax rate set
     prismaUser.findUnique.mockResolvedValue({ defaultTaxRate: "0.08625" });
@@ -140,10 +135,8 @@ describe("onboarding API route", () => {
     const user: AuthenticatedUser = { id: "user_1" };
     getAuthUserMock.mockResolvedValue(user);
 
-    prismaTransaction.count
-      .mockResolvedValueOnce(20)  // transactions
-      .mockResolvedValueOnce(0)   // receipts
-      .mockResolvedValueOnce(15); // demo transactions (sample data loaded)
+    // Has transactions with demo data (raw query returns counts as bigints)
+    prismaQueryRaw.mockResolvedValue([{ total: BigInt(20), with_receipt: BigInt(0), demo: BigInt(15) }]);
 
     prismaUser.findUnique.mockResolvedValue({ defaultTaxRate: null });
     prismaInsightRun.count.mockResolvedValue(1);

@@ -25,6 +25,22 @@ export const RateLimitConfig = {
  */
 class InMemoryRateLimiter {
     private requests: Map<string, { count: number; resetTime: number }> = new Map();
+    private lastPruneAt = 0;
+    private readonly pruneIntervalMs = 60 * 1000;
+
+    private pruneExpired(now: number): void {
+        if (now - this.lastPruneAt < this.pruneIntervalMs) {
+            return;
+        }
+
+        for (const [key, record] of this.requests.entries()) {
+            if (now > record.resetTime) {
+                this.requests.delete(key);
+            }
+        }
+
+        this.lastPruneAt = now;
+    }
 
     async limit(
         identifier: string,
@@ -32,6 +48,7 @@ class InMemoryRateLimiter {
         windowMs: number
     ): Promise<{ success: boolean; remaining: number; reset: number }> {
         const now = Date.now();
+        this.pruneExpired(now);
         const key = identifier;
         const record = this.requests.get(key);
 
