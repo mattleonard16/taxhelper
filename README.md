@@ -68,8 +68,9 @@ EMAIL_FROM="noreply@example.com"
 NEXT_PUBLIC_HAS_GOOGLE_AUTH="true"
 NEXT_PUBLIC_HAS_EMAIL_AUTH="true"
 
-# Optional: Override insights cache TTL in hours (default: 6)
-INSIGHT_CACHE_TTL_HOURS="6"
+# Optional: Override insights cache TTL in seconds
+# Defaults: production=21600 (6h), development=3600 (1h), test=60 (1min)
+INSIGHT_CACHE_TTL_SECONDS="21600"
 
 # Required for LLM-powered receipt extraction
 OPENAI_API_KEY="sk-proj-..."
