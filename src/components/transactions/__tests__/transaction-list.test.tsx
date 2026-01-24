@@ -13,6 +13,7 @@ const mockTransactions: Transaction[] = [
     merchant: 'Whole Foods',
     totalAmount: '54.32',
     taxAmount: '4.32',
+    priority: 'HIGH',
   },
   {
     id: '2',
@@ -22,6 +23,7 @@ const mockTransactions: Transaction[] = [
     merchant: 'Acme Corp',
     totalAmount: '5000.00',
     taxAmount: '1250.00',
+    priority: 'MEDIUM',
   },
   {
     id: '3',
@@ -31,6 +33,7 @@ const mockTransactions: Transaction[] = [
     merchant: null,
     totalAmount: '100.00',
     taxAmount: '8.00',
+    priority: 'LOW',
   },
 ];
 
@@ -190,5 +193,60 @@ describe('TransactionList', () => {
     );
 
     expect(screen.getByLabelText('Select all')).toBeInTheDocument();
+  });
+
+  it('renders priority badges with correct colors', () => {
+    render(
+      <TransactionList
+        transactions={mockTransactions}
+        onEdit={mockOnEdit}
+        onDelete={mockOnDelete}
+      />
+    );
+
+    // Check that priority badges are rendered
+    expect(screen.getByText('HIGH')).toBeInTheDocument();
+    expect(screen.getByText('MEDIUM')).toBeInTheDocument();
+    expect(screen.getByText('LOW')).toBeInTheDocument();
+
+    // Check that HIGH priority has red styling
+    const highBadge = screen.getByText('HIGH');
+    expect(highBadge.className).toContain('bg-red');
+
+    // Check that MEDIUM priority has yellow styling
+    const mediumBadge = screen.getByText('MEDIUM');
+    expect(mediumBadge.className).toContain('bg-yellow');
+
+    // Check that LOW priority has gray styling
+    const lowBadge = screen.getByText('LOW');
+    expect(lowBadge.className).toContain('bg-gray');
+  });
+
+  it('does not render priority badge when priority is undefined', () => {
+    const transactionsWithoutPriority: Transaction[] = [
+      {
+        id: '4',
+        date: '2024-01-12T12:00:00.000Z',
+        type: 'SALES_TAX',
+        description: 'No priority',
+        merchant: 'Test Store',
+        totalAmount: '20.00',
+        taxAmount: '2.00',
+        // priority is undefined
+      },
+    ];
+
+    render(
+      <TransactionList
+        transactions={transactionsWithoutPriority}
+        onEdit={mockOnEdit}
+        onDelete={mockOnDelete}
+      />
+    );
+
+    // The priority column header should exist but no badge should be rendered
+    expect(screen.queryByText('HIGH')).not.toBeInTheDocument();
+    expect(screen.queryByText('MEDIUM')).not.toBeInTheDocument();
+    expect(screen.queryByText('LOW')).not.toBeInTheDocument();
   });
 });
