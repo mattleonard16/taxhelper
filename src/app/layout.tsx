@@ -9,7 +9,8 @@ import { ServiceWorkerRegistration } from "@/components/service-worker-registrat
 const ibmPlexSans = IBM_Plex_Sans({
   variable: "--font-sans",
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
+  weight: ["400", "600"], // Reduced weights for faster loading
+  display: "swap", // Show fallback font immediately, swap when loaded
 });
 
 const jetbrainsMono = JetBrains_Mono({

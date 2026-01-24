@@ -56,6 +56,7 @@ export function Navigation({ user }: NavigationProps) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={true}
                   className={cn(
                   "rounded-lg px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   pathname === item.href
@@ -99,7 +100,7 @@ export function Navigation({ user }: NavigationProps) {
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="text-destructive focus:text-destructive"
-                onClick={() => signOut({ callbackUrl: "/" })}
+                onClick={() => signOut({ callbackUrl: "/auth/signin" })}
               >
                 Sign out
               </DropdownMenuItem>

@@ -59,6 +59,22 @@ export async function GET(request: NextRequest) {
           id: { in: uniqueIds },
         },
         orderBy: { date: "desc" },
+        select: {
+          id: true,
+          date: true,
+          type: true,
+          description: true,
+          merchant: true,
+          totalAmount: true,
+          taxAmount: true,
+          currency: true,
+          category: true,
+          categoryCode: true,
+          isDeductible: true,
+          priority: true,
+          createdAt: true,
+          updatedAt: true,
+        },
       });
 
       const total = transactions.length;
@@ -85,6 +101,10 @@ export async function GET(request: NextRequest) {
           pages,
         },
       });
+
+      // Cache headers for performance (browser can serve stale while revalidating)
+      response.headers.set("Cache-Control", "private, max-age=60, stale-while-revalidate=300");
+      response.headers.set("Vary", "Cookie");
 
       // Add rate limit headers
       rateLimitResult.headers.forEach((value, key) => {
@@ -115,6 +135,22 @@ export async function GET(request: NextRequest) {
         orderBy: { date: "desc" },
         skip,
         take: limit,
+        select: {
+          id: true,
+          date: true,
+          type: true,
+          description: true,
+          merchant: true,
+          totalAmount: true,
+          taxAmount: true,
+          currency: true,
+          category: true,
+          categoryCode: true,
+          isDeductible: true,
+          priority: true,
+          createdAt: true,
+          updatedAt: true,
+        },
       }),
       prisma.transaction.count({ where }),
     ]);
@@ -140,6 +176,10 @@ export async function GET(request: NextRequest) {
         pages: Math.ceil(total / limit),
       },
     });
+
+    // Cache headers for performance (browser can serve stale while revalidating)
+    response.headers.set("Cache-Control", "private, max-age=60, stale-while-revalidate=300");
+    response.headers.set("Vary", "Cookie");
 
     // Add rate limit headers
     rateLimitResult.headers.forEach((value, key) => {

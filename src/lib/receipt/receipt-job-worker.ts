@@ -7,6 +7,7 @@
 import { createReceiptJobRepository, type ReceiptJobRecord, type ExtractedReceiptData } from "./receipt-job-repository";
 import { extractReceiptData } from "./receipt-extraction";
 import { determineStatusFromConfidence, recoverStuckConfirmations } from "./receipt-jobs-service";
+import { validateReceiptExtraction, sanitizeReceiptExtraction } from "./receipt-validation";
 import { logger } from "@/lib/logger";
 import {
   LLMError,
@@ -75,6 +76,32 @@ export async function processReceiptJob(
       return { jobId: job.id, success: false, error: "Extraction returned no data" };
     }
 
+    // Validate extracted data before persisting
+    const validationResult = validateReceiptExtraction(extracted, {
+      requestId: `job_${job.id}`,
+      userId: job.userId,
+    });
+
+    let shouldForceReview = false;
+
+    // If validation fails, sanitize the data and flag for review
+    if (!validationResult.valid) {
+      const sanitized = sanitizeReceiptExtraction(extracted, {
+        requestId: `job_${job.id}`,
+        userId: job.userId,
+      });
+
+      // Use sanitized data and force NEEDS_REVIEW status
+      shouldForceReview = sanitized.hadErrors;
+
+      logger.info("Receipt extraction validated with sanitization", {
+        jobId: job.id,
+        userId: job.userId,
+        invalidFields: sanitized.invalidFields,
+        forceReview: shouldForceReview,
+      });
+    }
+
     // Convert extracted data to storage format
     const data: ExtractedReceiptData = {
       merchant: extracted.merchant,
@@ -89,8 +116,10 @@ export async function processReceiptJob(
       extractionConfidence: extracted.confidence,
     };
 
-    // Determine status based on extraction confidence
-    const status = determineStatusFromConfidence(data.extractionConfidence ?? null);
+    // Determine status based on extraction confidence or validation errors
+    const status = shouldForceReview
+      ? "NEEDS_REVIEW"
+      : determineStatusFromConfidence(data.extractionConfidence ?? null);
 
     // Mark as completed with appropriate status
     await repository.markCompleted(job.id, data, status);

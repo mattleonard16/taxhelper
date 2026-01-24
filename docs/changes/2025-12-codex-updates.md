@@ -8,7 +8,7 @@ insights caching, and UI polish forward.
   and service worker registration.
 - Insights persistence: Prisma models `InsightRun` and `Insight`, repository
   layer, cache invalidation on transaction updates, optional TTL via
-  `INSIGHT_CACHE_TTL_HOURS`.
+  `INSIGHT_CACHE_TTL_SECONDS`.
 - Insights UX: pin/dismiss state, refresh support, micro-animations, improved
   empty states.
 - API additions: `/api/insights` refresh support, `/api/insights/:id` state

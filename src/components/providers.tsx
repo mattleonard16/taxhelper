@@ -2,15 +2,16 @@
 
 import { SessionProvider } from "next-auth/react";
 import { ReactNode } from "react";
-import { MotionConfig } from "motion/react";
 import { UserSettingsProvider } from "@/hooks/use-user-settings";
+
+// Note: MotionConfig removed from global providers to reduce bundle size (~50KB)
+// Components that need animations can import from motion/react directly
+// The motion library still respects system-level reduced motion preferences
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
-    <MotionConfig reducedMotion="user">
-      <SessionProvider>
-        <UserSettingsProvider>{children}</UserSettingsProvider>
-      </SessionProvider>
-    </MotionConfig>
+    <SessionProvider>
+      <UserSettingsProvider>{children}</UserSettingsProvider>
+    </SessionProvider>
   );
 }

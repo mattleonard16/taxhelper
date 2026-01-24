@@ -19,6 +19,7 @@ import { extractReceiptData } from '@/lib/receipt/receipt-extraction';
 import { createReceiptJobRepository } from '@/lib/receipt/receipt-job-repository';
 import { storeReceiptBytes } from '@/lib/receipt/receipt-storage';
 import { TransactionType, TransactionTypeSchema } from '@/lib/schemas';
+import { getUploadIdempotencyService } from '@/lib/idempotency';
 
 // Magic byte signatures for file type validation
 const MAGIC_BYTES: Record<string, number[][]> = {
@@ -66,6 +67,34 @@ export async function POST(request: NextRequest) {
         const rateLimitResult = await checkRateLimit(user.id, RateLimitConfig.mutation);
         if (!rateLimitResult.success) {
             return attachRequestId(rateLimitedResponse(rateLimitResult), requestId);
+        }
+
+        // Check for idempotency key - if present and we have a stored response, return it
+        const idempotencyKey = request.headers.get('X-Idempotency-Key');
+        const idempotencyService = getUploadIdempotencyService();
+
+        if (idempotencyKey) {
+            const existingRecord = await idempotencyService.check(idempotencyKey);
+            if (existingRecord) {
+                logger.info('Returning cached idempotent response', {
+                    requestId,
+                    userId,
+                    idempotencyKey,
+                });
+                const cachedResponse = existingRecord.response as {
+                    body: unknown;
+                    status: number;
+                };
+                const response = NextResponse.json(cachedResponse.body, {
+                    status: cachedResponse.status,
+                });
+                rateLimitResult.headers.forEach((value, key) => {
+                    response.headers.set(key, value);
+                });
+                response.headers.set('X-Request-Id', requestId);
+                response.headers.set('X-Idempotent-Replayed', 'true');
+                return response;
+            }
         }
 
         // Check for async mode
@@ -170,7 +199,7 @@ export async function POST(request: NextRequest) {
                 ocrConfidence,
             });
 
-            const response = NextResponse.json({
+            const responseBody = {
                 success: true,
                 async: true,
                 job: {
@@ -179,7 +208,17 @@ export async function POST(request: NextRequest) {
                     originalName: job.originalName,
                     pollUrl: `/api/receipts/jobs/${job.id}`,
                 },
-            }, { status: 202 }); // 202 Accepted
+            };
+
+            // Store the response for idempotency if key was provided
+            if (idempotencyKey) {
+                await idempotencyService.store(idempotencyKey, {
+                    body: responseBody,
+                    status: 202,
+                });
+            }
+
+            const response = NextResponse.json(responseBody, { status: 202 }); // 202 Accepted
 
             rateLimitResult.headers.forEach((value, key) => {
                 response.headers.set(key, value);
@@ -191,6 +230,7 @@ export async function POST(request: NextRequest) {
                 userId,
                 jobId: job.id,
                 originalName: file.name,
+                idempotencyKey: idempotencyKey || undefined,
             });
 
             return response;
@@ -237,7 +277,7 @@ export async function POST(request: NextRequest) {
         // Convert file to base64 for storage (in production, use cloud storage)
         const base64 = arrayBufferToBase64(bytes);
 
-        const response = NextResponse.json({
+        const responseBody = {
             success: true,
             async: false,
             data: {
@@ -249,7 +289,17 @@ export async function POST(request: NextRequest) {
                 base64Preview: base64.substring(0, 100) + '...', // Preview only
                 extracted: extractedData,
             },
-        });
+        };
+
+        // Store the response for idempotency if key was provided
+        if (idempotencyKey) {
+            await idempotencyService.store(idempotencyKey, {
+                body: responseBody,
+                status: 200,
+            });
+        }
+
+        const response = NextResponse.json(responseBody);
 
         rateLimitResult.headers.forEach((value, key) => {
             response.headers.set(key, value);

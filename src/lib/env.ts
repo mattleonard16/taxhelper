@@ -14,7 +14,7 @@ interface EnvConfig {
     EMAIL_FROM?: string;
     UPSTASH_REDIS_REST_URL?: string;
     UPSTASH_REDIS_REST_TOKEN?: string;
-    INSIGHT_CACHE_TTL_HOURS?: string;
+    INSIGHT_CACHE_TTL_SECONDS?: string;
     SENTRY_DSN?: string;
 }
 
@@ -89,7 +89,7 @@ export function validateEnv(): EnvConfig {
         EMAIL_FROM: process.env.EMAIL_FROM,
         UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
         UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
-        INSIGHT_CACHE_TTL_HOURS: process.env.INSIGHT_CACHE_TTL_HOURS,
+        INSIGHT_CACHE_TTL_SECONDS: process.env.INSIGHT_CACHE_TTL_SECONDS,
         SENTRY_DSN: process.env.SENTRY_DSN,
     };
 }

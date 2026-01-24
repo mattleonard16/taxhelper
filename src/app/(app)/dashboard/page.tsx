@@ -1,28 +1,43 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
-import { TaxTimeseriesChart } from "@/components/dashboard/tax-timeseries-chart";
-import { TaxByTypeChart } from "@/components/dashboard/tax-by-type-chart";
 import { TopMerchants } from "@/components/dashboard/top-merchants";
 import { DailyTaxInsights } from "@/components/dashboard/daily-tax-insights";
 import { OnboardingChecklist } from "@/components/dashboard/onboarding-checklist";
 import { ReceiptOrchestrationStats } from "@/components/dashboard/receipt-orchestration-stats";
-import { CategoryBreakdownChart } from "@/components/dashboard/category-breakdown-chart";
 import { DeductibleSummary } from "@/components/dashboard/deductible-summary";
 import { BalanceCard } from "@/components/dashboard/balance-card";
 import { TransactionForm } from "@/components/transactions/transaction-form";
 import { TransactionList } from "@/components/transactions/transaction-list";
 import { toast } from "sonner";
 import { Transaction } from "@/types";
-import { DashboardSkeleton } from "@/components/ui/skeleton";
+import { DashboardSkeleton, ChartSkeleton } from "@/components/ui/skeleton";
 import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { useDashboardData } from "@/hooks/use-dashboard-data";
+
+// Dynamic imports for chart components to reduce initial bundle size
+// Charts use recharts (~250KB) which is heavy - load only when needed
+const TaxTimeseriesChart = dynamic(
+  () => import("@/components/dashboard/tax-timeseries-chart").then(mod => ({ default: mod.TaxTimeseriesChart })),
+  { loading: () => <ChartSkeleton />, ssr: false }
+);
+
+const TaxByTypeChart = dynamic(
+  () => import("@/components/dashboard/tax-by-type-chart").then(mod => ({ default: mod.TaxByTypeChart })),
+  { loading: () => <ChartSkeleton />, ssr: false }
+);
+
+const CategoryBreakdownChart = dynamic(
+  () => import("@/components/dashboard/category-breakdown-chart").then(mod => ({ default: mod.CategoryBreakdownChart })),
+  { loading: () => <ChartSkeleton />, ssr: false }
+);
 
 export default function DashboardPage() {
   const { data, loading, refresh } = useDashboardData();

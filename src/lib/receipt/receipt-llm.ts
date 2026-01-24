@@ -22,6 +22,9 @@ const DEFAULT_MAX_TOKENS = Number.isNaN(RAW_MAX_TOKENS) ? 700 : RAW_MAX_TOKENS;
 
 const SUPPORTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
+// Default timeout for LLM API calls (60 seconds - LLM calls can be slow)
+const LLM_API_TIMEOUT_MS = 60_000;
+
 const RECEIPT_PROMPT = [
     'You are a receipt parsing assistant for grocery, restaurant, and retail receipts.',
     'Extract structured data from the receipt image.',
@@ -145,37 +148,71 @@ async function callAnthropic(options: {
     mimeType: string;
     requestId?: string;
     userId?: string;
+    signal?: AbortSignal;
+    timeoutMs?: number;
 }): Promise<ReceiptExtraction> {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-            'content-type': 'application/json',
-            'x-api-key': options.apiKey,
-            'anthropic-version': '2023-06-01',
-        },
-        body: JSON.stringify({
-            model: options.model,
-            max_tokens: DEFAULT_MAX_TOKENS,
-            temperature: 0,
-            system: RECEIPT_PROMPT,
-            messages: [
-                {
-                    role: 'user',
-                    content: [
-                        { type: 'text', text: 'Extract the receipt data.' },
-                        {
-                            type: 'image',
-                            source: {
-                                type: 'base64',
-                                media_type: options.mimeType,
-                                data: options.imageBase64,
+    const timeoutMs = options.timeoutMs ?? LLM_API_TIMEOUT_MS;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    // Link external signal to our controller
+    const handleExternalAbort = () => controller.abort();
+    if (options.signal) {
+        if (options.signal.aborted) {
+            clearTimeout(timeoutId);
+            throw new DOMException('Request aborted', 'AbortError');
+        }
+        options.signal.addEventListener('abort', handleExternalAbort);
+    }
+
+    let response: Response;
+    try {
+        response = await fetch('https://api.anthropic.com/v1/messages', {
+            method: 'POST',
+            headers: {
+                'content-type': 'application/json',
+                'x-api-key': options.apiKey,
+                'anthropic-version': '2023-06-01',
+            },
+            body: JSON.stringify({
+                model: options.model,
+                max_tokens: DEFAULT_MAX_TOKENS,
+                temperature: 0,
+                system: RECEIPT_PROMPT,
+                messages: [
+                    {
+                        role: 'user',
+                        content: [
+                            { type: 'text', text: 'Extract the receipt data.' },
+                            {
+                                type: 'image',
+                                source: {
+                                    type: 'base64',
+                                    media_type: options.mimeType,
+                                    data: options.imageBase64,
+                                },
                             },
-                        },
-                    ],
-                },
-            ],
-        }),
-    });
+                        ],
+                    },
+                ],
+            }),
+            signal: controller.signal,
+        });
+    } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') {
+            throw new LLMProviderError(
+                `Anthropic API request timed out after ${timeoutMs}ms`,
+                408,
+                'anthropic'
+            );
+        }
+        throw error;
+    } finally {
+        clearTimeout(timeoutId);
+        if (options.signal) {
+            options.signal.removeEventListener('abort', handleExternalAbort);
+        }
+    }
 
     if (!response.ok) {
         if (response.status === 429) {
@@ -233,38 +270,72 @@ async function callOpenAI(options: {
     mimeType: string;
     requestId?: string;
     userId?: string;
+    signal?: AbortSignal;
+    timeoutMs?: number;
 }): Promise<ReceiptExtraction> {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-            'content-type': 'application/json',
-            authorization: `Bearer ${options.apiKey}`,
-        },
-        body: JSON.stringify({
-            model: options.model,
-            max_tokens: DEFAULT_MAX_TOKENS,
-            temperature: 0,
-            response_format: { type: 'json_object' },
-            messages: [
-                {
-                    role: 'system',
-                    content: RECEIPT_PROMPT,
-                },
-                {
-                    role: 'user',
-                    content: [
-                        { type: 'text', text: 'Extract the receipt data.' },
-                        {
-                            type: 'image_url',
-                            image_url: {
-                                url: `data:${options.mimeType};base64,${options.imageBase64}`,
+    const timeoutMs = options.timeoutMs ?? LLM_API_TIMEOUT_MS;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    // Link external signal to our controller
+    const handleExternalAbort = () => controller.abort();
+    if (options.signal) {
+        if (options.signal.aborted) {
+            clearTimeout(timeoutId);
+            throw new DOMException('Request aborted', 'AbortError');
+        }
+        options.signal.addEventListener('abort', handleExternalAbort);
+    }
+
+    let response: Response;
+    try {
+        response = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+                'content-type': 'application/json',
+                authorization: `Bearer ${options.apiKey}`,
+            },
+            body: JSON.stringify({
+                model: options.model,
+                max_tokens: DEFAULT_MAX_TOKENS,
+                temperature: 0,
+                response_format: { type: 'json_object' },
+                messages: [
+                    {
+                        role: 'system',
+                        content: RECEIPT_PROMPT,
+                    },
+                    {
+                        role: 'user',
+                        content: [
+                            { type: 'text', text: 'Extract the receipt data.' },
+                            {
+                                type: 'image_url',
+                                image_url: {
+                                    url: `data:${options.mimeType};base64,${options.imageBase64}`,
+                                },
                             },
-                        },
-                    ],
-                },
-            ],
-        }),
-    });
+                        ],
+                    },
+                ],
+            }),
+            signal: controller.signal,
+        });
+    } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') {
+            throw new LLMProviderError(
+                `OpenAI API request timed out after ${timeoutMs}ms`,
+                408,
+                'openai'
+            );
+        }
+        throw error;
+    } finally {
+        clearTimeout(timeoutId);
+        if (options.signal) {
+            options.signal.removeEventListener('abort', handleExternalAbort);
+        }
+    }
 
     if (!response.ok) {
         if (response.status === 429) {
