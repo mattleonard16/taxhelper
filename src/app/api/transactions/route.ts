@@ -102,6 +102,10 @@ export async function GET(request: NextRequest) {
         },
       });
 
+      // Cache headers for performance (browser can serve stale while revalidating)
+      response.headers.set("Cache-Control", "private, max-age=60, stale-while-revalidate=300");
+      response.headers.set("Vary", "Cookie");
+
       // Add rate limit headers
       rateLimitResult.headers.forEach((value, key) => {
         response.headers.set(key, value);
@@ -172,6 +176,10 @@ export async function GET(request: NextRequest) {
         pages: Math.ceil(total / limit),
       },
     });
+
+    // Cache headers for performance (browser can serve stale while revalidating)
+    response.headers.set("Cache-Control", "private, max-age=60, stale-while-revalidate=300");
+    response.headers.set("Vary", "Cookie");
 
     // Add rate limit headers
     rateLimitResult.headers.forEach((value, key) => {

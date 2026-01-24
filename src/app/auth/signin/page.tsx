@@ -18,9 +18,7 @@ const devLoginEnabled = process.env.NEXT_PUBLIC_ENABLE_DEV_LOGIN === "true";
 const devLoginEmail = process.env.NEXT_PUBLIC_DEV_LOGIN_EMAIL;
 const devLoginPassword = process.env.NEXT_PUBLIC_DEV_LOGIN_PASSWORD;
 const devLoginAvailable =
-  devLoginEnabled &&
-  process.env.NODE_ENV !== "production" &&
-  Boolean(devLoginEmail && devLoginPassword);
+  devLoginEnabled && Boolean(devLoginEmail && devLoginPassword);
 
 const getSafeCallbackUrl = (value: string | null) => {
   if (!value) return "/dashboard";

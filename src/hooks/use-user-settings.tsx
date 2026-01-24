@@ -6,6 +6,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
   ReactNode,
 } from "react";
 import { useSession } from "next-auth/react";
@@ -39,11 +40,18 @@ export function UserSettingsProvider({ children }: { children: ReactNode }) {
   const { status } = useSession();
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [loading, setLoading] = useState(true);
+  const hasFetchedRef = useRef(false);
 
-  const fetchSettings = useCallback(async () => {
+  const fetchSettings = useCallback(async (force = false) => {
     if (status !== "authenticated") {
       setSettings(null);
       setLoading(false);
+      hasFetchedRef.current = false;
+      return;
+    }
+
+    // Skip fetch if already loaded (unless forced refresh)
+    if (hasFetchedRef.current && !force) {
       return;
     }
 
@@ -52,6 +60,7 @@ export function UserSettingsProvider({ children }: { children: ReactNode }) {
       if (response.ok) {
         const data = await response.json();
         setSettings(data);
+        hasFetchedRef.current = true;
       } else {
         setSettings(defaultSettings);
       }
@@ -69,13 +78,16 @@ export function UserSettingsProvider({ children }: { children: ReactNode }) {
 
   const currency = settings?.currency || "USD";
 
+  // Force refresh for explicit user-triggered refreshes (e.g., after saving settings)
+  const refreshSettings = useCallback(() => fetchSettings(true), [fetchSettings]);
+
   return (
     <UserSettingsContext.Provider
       value={{
         settings,
         loading,
         currency,
-        refreshSettings: fetchSettings,
+        refreshSettings,
       }}
     >
       {children}

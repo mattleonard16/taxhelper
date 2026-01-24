@@ -33,11 +33,37 @@ interface CommandPaletteProps {
   onNewTransaction?: () => void;
 }
 
+// Prefetch API data for faster navigation (fire-and-forget)
+function prefetchRouteData(route: string) {
+  switch (route) {
+    case "/dashboard":
+      fetch("/api/summary").catch(() => {});
+      fetch("/api/receipts/stats").catch(() => {});
+      break;
+    case "/transactions":
+      fetch("/api/transactions?limit=20").catch(() => {});
+      break;
+    case "/insights":
+      fetch("/api/insights?range=30").catch(() => {});
+      break;
+    case "/settings":
+      fetch("/api/settings").catch(() => {});
+      break;
+  }
+}
+
 export function CommandPalette({ onNewTransaction }: CommandPaletteProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const router = useRouter();
+
+  // Helper to navigate with prefetching
+  const navigateTo = (route: string) => {
+    setOpen(false);
+    prefetchRouteData(route);
+    router.push(route);
+  };
 
   const commands: CommandItem[] = [
     {
@@ -56,10 +82,7 @@ export function CommandPalette({ onNewTransaction }: CommandPaletteProps) {
       label: "Search Transactions",
       description: "Go to transactions and search",
       icon: <Search className="h-4 w-4" />,
-      action: () => {
-        setOpen(false);
-        router.push("/transactions");
-      },
+      action: () => navigateTo("/transactions"),
       keywords: ["find", "filter"],
     },
     {
@@ -67,10 +90,7 @@ export function CommandPalette({ onNewTransaction }: CommandPaletteProps) {
       label: "Dashboard",
       description: "Go to dashboard",
       icon: <LayoutDashboard className="h-4 w-4" />,
-      action: () => {
-        setOpen(false);
-        router.push("/dashboard");
-      },
+      action: () => navigateTo("/dashboard"),
       keywords: ["home", "overview"],
     },
     {
@@ -78,20 +98,14 @@ export function CommandPalette({ onNewTransaction }: CommandPaletteProps) {
       label: "Transactions",
       description: "View all transactions",
       icon: <Receipt className="h-4 w-4" />,
-      action: () => {
-        setOpen(false);
-        router.push("/transactions");
-      },
+      action: () => navigateTo("/transactions"),
     },
     {
       id: "receipts",
       label: "Receipt Inbox",
       description: "Review pending receipts",
       icon: <Inbox className="h-4 w-4" />,
-      action: () => {
-        setOpen(false);
-        router.push("/receipts");
-      },
+      action: () => navigateTo("/receipts"),
       keywords: ["review", "scan"],
     },
     {
@@ -99,10 +113,7 @@ export function CommandPalette({ onNewTransaction }: CommandPaletteProps) {
       label: "Insights",
       description: "View AI insights",
       icon: <Lightbulb className="h-4 w-4" />,
-      action: () => {
-        setOpen(false);
-        router.push("/insights");
-      },
+      action: () => navigateTo("/insights"),
       keywords: ["ai", "analysis"],
     },
     {
@@ -110,10 +121,7 @@ export function CommandPalette({ onNewTransaction }: CommandPaletteProps) {
       label: "Deductions",
       description: "View potential deductions",
       icon: <BadgeDollarSign className="h-4 w-4" />,
-      action: () => {
-        setOpen(false);
-        router.push("/deductions");
-      },
+      action: () => navigateTo("/deductions"),
       keywords: ["tax", "save"],
     },
     {
@@ -121,10 +129,7 @@ export function CommandPalette({ onNewTransaction }: CommandPaletteProps) {
       label: "Settings",
       description: "App settings",
       icon: <Settings className="h-4 w-4" />,
-      action: () => {
-        setOpen(false);
-        router.push("/settings");
-      },
+      action: () => navigateTo("/settings"),
       keywords: ["preferences", "config"],
     },
   ];

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getDateRanges } from "@/lib/format";
+import { fetchWithTimeout, isAbortError } from "@/lib/fetch-utils";
 import type { Summary, Transaction } from "@/types";
 import type { CategoryData } from "@/components/dashboard/category-breakdown-chart";
 
@@ -23,23 +24,60 @@ const DEFAULT_DASHBOARD_DATA: DashboardData = {
   receiptStats: null,
 };
 
+const DASHBOARD_FETCH_TIMEOUT_MS = 15_000;
+const CACHE_TTL_MS = 60_000; // 1 minute cache for navigation performance
+
+interface CacheEntry {
+  data: DashboardData;
+  timestamp: number;
+}
+
 export function useDashboardData() {
   const [data, setData] = useState<DashboardData>(DEFAULT_DASHBOARD_DATA);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const cacheRef = useRef<CacheEntry | null>(null);
 
   const fetchDashboardData = useCallback(async (isInitial: boolean) => {
+    // Abort any in-flight request before starting a new one
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    // Return cached data immediately if fresh (stale-while-revalidate pattern)
+    const cachedEntry = cacheRef.current;
+    if (cachedEntry && Date.now() - cachedEntry.timestamp < CACHE_TTL_MS) {
+      setData(cachedEntry.data);
+      if (isInitial) setLoading(false);
+      // Still fetch fresh data in background, but don't show loading state
+      isInitial = false;
+    }
+
     if (isInitial) setLoading(true);
     setError(null);
 
     try {
-      await fetch("/api/recurring/generate", { method: "POST" }).catch(() => {});
+      await fetchWithTimeout("/api/recurring/generate", {
+        method: "POST",
+        signal: controller.signal,
+        timeoutMs: 5000,
+      }).catch(() => {});
 
       const { thisYear } = getDateRanges();
       const [summaryRes, transactionsRes, receiptStatsRes] = await Promise.all([
-        fetch(`/api/summary?from=${thisYear.from}&to=${thisYear.to}`),
-        fetch(`/api/transactions?limit=5`),
-        fetch("/api/receipts/stats"),
+        fetchWithTimeout(`/api/summary?from=${thisYear.from}&to=${thisYear.to}`, {
+          signal: controller.signal,
+          timeoutMs: DASHBOARD_FETCH_TIMEOUT_MS,
+        }),
+        fetchWithTimeout(`/api/transactions?limit=5`, {
+          signal: controller.signal,
+          timeoutMs: DASHBOARD_FETCH_TIMEOUT_MS,
+        }),
+        fetchWithTimeout("/api/receipts/stats", {
+          signal: controller.signal,
+          timeoutMs: DASHBOARD_FETCH_TIMEOUT_MS,
+        }),
       ]);
 
       const summaryData = summaryRes.ok ? await summaryRes.json() : undefined;
@@ -50,12 +88,20 @@ export function useDashboardData() {
         setError("Failed to load dashboard data");
       }
 
-      setData((prev) => ({
-        summary: summaryData ?? prev.summary,
-        transactions: transactionsData?.transactions ?? prev.transactions,
-        receiptStats: receiptStatsData ?? prev.receiptStats,
-      }));
+      const newData: DashboardData = {
+        summary: summaryData ?? data.summary,
+        transactions: transactionsData?.transactions ?? data.transactions,
+        receiptStats: receiptStatsData ?? data.receiptStats,
+      };
+
+      // Update cache with fresh data
+      cacheRef.current = { data: newData, timestamp: Date.now() };
+      setData(newData);
     } catch (err) {
+      // Silently ignore abort errors (user navigated away or component unmounted)
+      if (isAbortError(err)) {
+        return;
+      }
       console.error("Error fetching dashboard data:", err);
       setError("Failed to load dashboard data");
     } finally {
@@ -65,6 +111,11 @@ export function useDashboardData() {
 
   useEffect(() => {
     fetchDashboardData(true);
+
+    // Cleanup: abort any in-flight request on unmount
+    return () => {
+      abortControllerRef.current?.abort();
+    };
   }, [fetchDashboardData]);
 
   const refresh = useCallback(() => fetchDashboardData(false), [fetchDashboardData]);

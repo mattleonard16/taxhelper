@@ -36,6 +36,7 @@ export function MobileNav() {
                         <Link
                             key={item.href}
                             href={item.href}
+                            prefetch={true}
                             className={cn(
                                 "relative flex min-h-12 min-w-12 flex-col items-center justify-center gap-0.5 rounded-xl px-3 py-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                                 isActive

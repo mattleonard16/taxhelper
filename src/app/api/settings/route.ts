@@ -52,6 +52,10 @@ export async function GET(request: NextRequest) {
       defaultTaxRate: userData.defaultTaxRate?.toString() || null,
     });
 
+    // Cache headers for performance (browser can serve stale while revalidating)
+    response.headers.set("Cache-Control", "private, max-age=60, stale-while-revalidate=300");
+    response.headers.set("Vary", "Cookie");
+
     rateLimitResult.headers.forEach((value, key) => {
       response.headers.set(key, value);
     });

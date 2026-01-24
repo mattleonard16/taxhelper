@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +16,7 @@ import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Lightbulb, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { fetchWithTimeout, isAbortError } from "@/lib/fetch-utils";
 import type { Insight } from "@/lib/insights";
 import { sortInsights } from "@/lib/insights/sort-insights";
 import type { Transaction } from "@/types";
@@ -26,6 +27,8 @@ const RANGE_OPTIONS = [
   { value: "90", label: "Last 90 days" },
   { value: "365", label: "Last year" },
 ] as const;
+
+const INSIGHTS_FETCH_TIMEOUT_MS = 30_000;
 
 function InsightsSkeleton() {
   return (
@@ -54,6 +57,7 @@ export default function InsightsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [range, setRange] = useState("30");
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Edit/Delete state
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
@@ -62,10 +66,18 @@ export default function InsightsPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const fetchData = useCallback(async (showRefreshing = false) => {
+    // Abort any in-flight request before starting a new one
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     if (showRefreshing) setRefreshing(true);
     try {
       const refreshParam = showRefreshing ? "&refresh=1" : "";
-      const insightsRes = await fetch(`/api/insights?range=${range}${refreshParam}`);
+      const insightsRes = await fetchWithTimeout(
+        `/api/insights?range=${range}${refreshParam}`,
+        { signal: controller.signal, timeoutMs: INSIGHTS_FETCH_TIMEOUT_MS }
+      );
       if (!insightsRes.ok) {
         throw new Error("Failed to load insights");
       }
@@ -91,7 +103,10 @@ export default function InsightsPage() {
       for (let i = 0; i < supportingIds.length; i += chunkSize) {
         const chunk = supportingIds.slice(i, i + chunkSize);
         const idsParam = encodeURIComponent(chunk.join(","));
-        const response = await fetch(`/api/transactions?ids=${idsParam}`);
+        const response = await fetchWithTimeout(
+          `/api/transactions?ids=${idsParam}`,
+          { signal: controller.signal, timeoutMs: INSIGHTS_FETCH_TIMEOUT_MS }
+        );
         if (!response.ok) {
           throw new Error("Failed to load transactions");
         }
@@ -103,6 +118,10 @@ export default function InsightsPage() {
 
       setTransactions(fetchedTransactions);
     } catch (error) {
+      // Silently ignore abort errors (user navigated away or component unmounted)
+      if (isAbortError(error)) {
+        return;
+      }
       console.error("Error fetching insights:", error);
       toast.error("Failed to load insights");
       setTransactions([]);
@@ -115,6 +134,11 @@ export default function InsightsPage() {
   useEffect(() => {
     setLoading(true);
     fetchData();
+
+    // Cleanup: abort any in-flight request on unmount or range change
+    return () => {
+      abortControllerRef.current?.abort();
+    };
   }, [fetchData]);
 
   const handleRefresh = () => {
