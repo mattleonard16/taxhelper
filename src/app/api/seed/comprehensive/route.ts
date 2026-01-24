@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    logger.error('Comprehensive seed error', { error });
+    logger.error('Comprehensive seed error', { message: (error as Error)?.message });
     return NextResponse.json({ error: 'Seed failed' }, { status: 500 });
   }
 }
@@ -161,7 +161,7 @@ export async function DELETE(request: NextRequest) {
       message: `Cleared all data with prefix "${prefix}"`,
     });
   } catch (error) {
-    logger.error('Clear seed data error', { error });
+    logger.error('Clear seed data error', { message: (error as Error)?.message });
     return NextResponse.json({ error: 'Clear failed' }, { status: 500 });
   }
 }
@@ -196,7 +196,7 @@ export async function GET(request: NextRequest) {
       summary,
     });
   } catch (error) {
-    logger.error('Get seed summary error', { error });
+    logger.error('Get seed summary error', { message: (error as Error)?.message });
     return NextResponse.json({ error: 'Failed to get summary' }, { status: 500 });
   }
 }

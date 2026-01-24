@@ -4,6 +4,7 @@
  */
 
 import { prisma } from '@/lib/prisma';
+import { Prisma } from '@prisma/client';
 import { SEED_TRANSACTIONS, calculateTotal, calculateTax } from './transactions';
 import { SEED_RECEIPT_JOBS } from './receipt-jobs';
 import { SEED_RECURRING_TRANSACTIONS, SEED_TAX_TEMPLATES } from './recurring';
@@ -178,7 +179,7 @@ async function seedReceiptJobs(userId: string): Promise<number> {
       date: job.merchant ? createdAt : null,
       totalAmount: job.totalAmount ? (job.totalAmount) : null,
       taxAmount: job.taxAmount ? (job.taxAmount) : null,
-      items: job.items ? JSON.stringify(job.items) : null,
+      items: job.items ? (job.items as Prisma.InputJsonValue) : Prisma.JsonNull,
       category: job.category || null,
       categoryCode: job.categoryCode || null,
       isDeductible: job.isDeductible || false,
@@ -212,11 +213,30 @@ async function seedRecurringTransactions(userId: string, prefix: string): Promis
       if (nextRunDate <= now) {
         nextRunDate.setMonth(nextRunDate.getMonth() + 1);
       }
-    } else if (r.frequency === 'WEEKLY' || r.frequency === 'BIWEEKLY') {
+    } else if (r.frequency === 'WEEKLY') {
       const daysUntilNext = r.dayOfWeek !== undefined
         ? (r.dayOfWeek - now.getDay() + 7) % 7 || 7
         : 7;
       nextRunDate.setDate(now.getDate() + daysUntilNext);
+    } else if (r.frequency === 'BIWEEKLY') {
+      // Calculate candidate next occurrence (same day of week)
+      const daysUntilNext = r.dayOfWeek !== undefined
+        ? (r.dayOfWeek - now.getDay() + 7) % 7 || 7
+        : 7;
+      const candidateDate = new Date(now);
+      candidateDate.setDate(now.getDate() + daysUntilNext);
+
+      // Use an anchor date to determine biweekly parity (epoch start works as consistent anchor)
+      const anchorDate = new Date(0); // Unix epoch as stable anchor
+      const msPerWeek = 7 * 24 * 60 * 60 * 1000;
+      const weeksSinceAnchor = Math.floor((candidateDate.getTime() - anchorDate.getTime()) / msPerWeek);
+
+      // If on odd week, advance by one week to land on even week (biweekly pattern)
+      if (weeksSinceAnchor % 2 !== 0) {
+        candidateDate.setDate(candidateDate.getDate() + 7);
+      }
+
+      nextRunDate.setTime(candidateDate.getTime());
     }
 
     return {
