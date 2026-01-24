@@ -120,8 +120,9 @@ export async function POST(request: NextRequest) {
         totalTax: summary.totals.totalTax,
       },
     });
-  } catch (error) {
-    logger.error('Comprehensive seed error', { message: (error as Error)?.message });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    logger.error('Comprehensive seed error', { message });
     return NextResponse.json({ error: 'Seed failed' }, { status: 500 });
   }
 }
@@ -160,8 +161,9 @@ export async function DELETE(request: NextRequest) {
       success: true,
       message: `Cleared all data with prefix "${prefix}"`,
     });
-  } catch (error) {
-    logger.error('Clear seed data error', { message: (error as Error)?.message });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    logger.error('Clear seed data error', { message });
     return NextResponse.json({ error: 'Clear failed' }, { status: 500 });
   }
 }
@@ -195,8 +197,9 @@ export async function GET(request: NextRequest) {
       success: true,
       summary,
     });
-  } catch (error) {
-    logger.error('Get seed summary error', { message: (error as Error)?.message });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    logger.error('Get seed summary error', { message });
     return NextResponse.json({ error: 'Failed to get summary' }, { status: 500 });
   }
 }

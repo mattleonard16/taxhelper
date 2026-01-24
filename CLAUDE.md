@@ -9,7 +9,7 @@ This document tracks changes and additions made during Claude Code sessions.
 A complete test data seeding module was added for populating the dashboard with realistic data for development and testing.
 
 #### Location
-```
+```text
 src/lib/seed-data/
 ├── index.ts              # Central exports
 ├── types.ts              # TypeScript interfaces
