@@ -11,6 +11,7 @@ import { checkAndRecordUsage, checkBudgetBeforeCall } from '@/lib/llm/cost-track
 import { enforceRateLimit } from '@/lib/llm/rate-limiter';
 import { getCachedExtraction, cacheExtraction } from './receipt-cache';
 import { LLMProviderError, LLMParsingError, LLMRateLimitError } from '@/lib/llm/errors';
+import { withCircuitBreaker } from '@/lib/llm/circuit-breaker';
 import { LLM_CATEGORY_PROMPT } from '@/lib/categories';
 
 type LLMProvider = 'anthropic' | 'openai';
@@ -101,16 +102,20 @@ export async function extractReceiptWithLLM(options: {
         userId,
     };
 
-    // Use retry wrapper for API calls
-    const result = await withRetry(
-        async () => {
-            if (provider.name === 'anthropic') {
-                return callAnthropic(callOptions);
-            }
-            return callOpenAI(callOptions);
-        },
-        {},
-        `Receipt extraction (${provider.name})`
+    // Use circuit breaker and retry wrapper for API calls
+    // Circuit breaker fails fast when provider is unavailable, retry handles transient errors
+    const result = await withCircuitBreaker(
+        provider.name,
+        () => withRetry(
+            async () => {
+                if (provider.name === 'anthropic') {
+                    return callAnthropic(callOptions);
+                }
+                return callOpenAI(callOptions);
+            },
+            {},
+            `Receipt extraction (${provider.name})`
+        )
     );
 
     // Cache the result

@@ -45,16 +45,19 @@ export function useDashboardData() {
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
+    // Track whether to show loading state (separate from isInitial to avoid parameter mutation)
+    let shouldShowLoading = isInitial;
+
     // Return cached data immediately if fresh (stale-while-revalidate pattern)
     const cachedEntry = cacheRef.current;
     if (cachedEntry && Date.now() - cachedEntry.timestamp < CACHE_TTL_MS) {
       setData(cachedEntry.data);
-      if (isInitial) setLoading(false);
+      if (shouldShowLoading) setLoading(false);
       // Still fetch fresh data in background, but don't show loading state
-      isInitial = false;
+      shouldShowLoading = false;
     }
 
-    if (isInitial) setLoading(true);
+    if (shouldShowLoading) setLoading(true);
     setError(null);
 
     try {
@@ -105,7 +108,7 @@ export function useDashboardData() {
       console.error("Error fetching dashboard data:", err);
       setError("Failed to load dashboard data");
     } finally {
-      if (isInitial) setLoading(false);
+      if (shouldShowLoading) setLoading(false);
     }
   }, []);
 

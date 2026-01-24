@@ -8,6 +8,12 @@
  * - CLOSED: Normal operation, requests go through
  * - OPEN: Circuit tripped, fail fast without calling provider
  * - HALF_OPEN: Testing if provider recovered
+ *
+ * Serverless Note: Circuit state is stored in-memory and won't persist across
+ * cold starts or different serverless instances. Each instance maintains its
+ * own circuit state, which provides per-instance protection but not global
+ * coordination. For production deployments requiring distributed circuit
+ * breaking, consider implementing Redis-backed state storage.
  */
 
 import { logger } from '@/lib/logger';
@@ -234,6 +240,9 @@ export class CircuitBreaker {
 }
 
 // Provider-specific circuit breakers
+// Note: This is module-level state that won't persist across serverless cold starts
+// or different instances. In a serverless environment, each instance maintains its own
+// circuit state. For distributed circuit breaking, consider using Redis-backed state.
 const circuitBreakers = new Map<string, CircuitBreaker>();
 
 /**
