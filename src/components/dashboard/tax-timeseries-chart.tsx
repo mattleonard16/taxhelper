@@ -3,6 +3,7 @@
 import {
   Area,
   AreaChart,
+  CartesianGrid,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -28,35 +29,53 @@ export function TaxTimeseriesChart({ data }: TaxTimeseriesChartProps) {
   }));
 
   return (
-    <Card className="border-0 bg-card/50 shadow-lg backdrop-blur">
+    <Card variant="retro" className="crt-screen">
       <CardHeader>
-        <CardTitle className="text-lg font-semibold">Tax Over Time</CardTitle>
+        <CardTitle retro>TEMPORAL ANALYSIS</CardTitle>
       </CardHeader>
       <CardContent>
         {chartData.length === 0 ? (
-          <div className="flex h-[300px] items-center justify-center text-muted-foreground">
-            No data yet. Add some transactions to see your tax trends.
+          <div className="flex h-[300px] items-center justify-center font-mono text-sm text-muted-foreground">
+            <span className="terminal-cursor">NO DATA AVAILABLE</span>
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={300}>
             <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <defs>
-                <linearGradient id="taxGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="oklch(0.65 0.22 150)" stopOpacity={0.4} />
-                  <stop offset="100%" stopColor="oklch(0.65 0.22 150)" stopOpacity={0} />
+                {/* Teal gradient for light background */}
+                <linearGradient id="taxGradientRetro" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="oklch(0.45 0.15 155)" stopOpacity={0.3} />
+                  <stop offset="50%" stopColor="oklch(0.45 0.15 155)" stopOpacity={0.1} />
+                  <stop offset="100%" stopColor="oklch(0.45 0.15 155)" stopOpacity={0} />
                 </linearGradient>
               </defs>
+
+              {/* Subtle grid */}
+              <CartesianGrid
+                stroke="oklch(0.50 0.015 85 / 0.3)"
+                strokeDasharray="2 4"
+                vertical={false}
+              />
+
               <XAxis
                 dataKey="formattedDate"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: "oklch(0.6 0.02 280)", fontSize: 12 }}
+                tick={{
+                  fill: "oklch(0.50 0.015 85)",
+                  fontSize: 10,
+                  fontFamily: "var(--font-jetbrains-mono)",
+                }}
                 dy={10}
               />
               <YAxis
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: "oklch(0.6 0.02 280)", fontSize: 12 }}
+                tick={{
+                  fill: "oklch(0.50 0.015 85)",
+                  fontSize: 10,
+                  fontFamily: "var(--font-jetbrains-mono)",
+                }}
                 tickFormatter={(value) => `$${value}`}
                 dx={-10}
               />
@@ -64,11 +83,11 @@ export function TaxTimeseriesChart({ data }: TaxTimeseriesChartProps) {
                 content={({ active, payload }) => {
                   if (active && payload && payload.length) {
                     return (
-                      <div className="rounded-lg border border-border bg-popover px-3 py-2 shadow-xl">
-                        <p className="text-xs text-muted-foreground">
+                      <div className="bg-card border border-border rounded-lg px-3 py-2 shadow-lg">
+                        <p className="font-display text-[10px] uppercase tracking-wider text-muted-foreground">
                           {payload[0].payload.formattedDate}
                         </p>
-                        <p className="text-sm font-semibold">
+                        <p className="font-mono text-sm font-semibold text-accent">
                           {formatCurrency(payload[0].value as number)}
                         </p>
                       </div>
@@ -77,12 +96,14 @@ export function TaxTimeseriesChart({ data }: TaxTimeseriesChartProps) {
                   return null;
                 }}
               />
+
+              {/* Step chart */}
               <Area
-                type="monotone"
+                type="step"
                 dataKey="tax"
-                stroke="oklch(0.65 0.22 150)"
+                stroke="oklch(0.45 0.15 155)"
                 strokeWidth={2}
-                fill="url(#taxGradient)"
+                fill="url(#taxGradientRetro)"
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -91,4 +112,3 @@ export function TaxTimeseriesChart({ data }: TaxTimeseriesChartProps) {
     </Card>
   );
 }
-

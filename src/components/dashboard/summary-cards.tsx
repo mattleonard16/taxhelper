@@ -2,10 +2,18 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusLED } from "@/components/ui/status-led";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { useCurrency } from "@/hooks/use-user-settings";
 import { cn } from "@/lib/utils";
-import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion } from "motion/react";
+import {
+  animate,
+  motion,
+  useMotionValue,
+  useMotionValueEvent,
+  useReducedMotion,
+} from "motion/react";
+import { cardBootVariants, staggerContainerVariants } from "@/lib/retro-animations";
 
 interface SummaryCardsProps {
   totalTax: string;
@@ -51,6 +59,22 @@ function AnimatedValue({
   return <span>{display}</span>;
 }
 
+function getStatusFromValue(value: number, type: string): "ok" | "warning" | "error" {
+  if (type === "tax" || type === "taxToday") {
+    // Higher tax = more warning
+    if (value > 100) return "error";
+    if (value > 50) return "warning";
+    return "ok";
+  }
+  if (type === "taxRate") {
+    if (value > 0.15) return "error";
+    if (value > 0.08) return "warning";
+    return "ok";
+  }
+  // Default: everything ok
+  return "ok";
+}
+
 export const SummaryCards = React.memo(function SummaryCards({
   totalTax,
   totalSpent,
@@ -61,108 +85,111 @@ export const SummaryCards = React.memo(function SummaryCards({
 }: SummaryCardsProps) {
   const reducedMotion = useReducedMotion();
   const userCurrency = useCurrency();
+
   const cards = useMemo(() => {
     const currency = (v: number) => formatCurrency(v, userCurrency);
     const integer = (v: number) => Math.round(v).toString();
 
     return [
       {
-        title: "Tax Today",
+        title: "TAX TODAY",
         value: parseFloat(todayTax) || 0,
         format: currency,
-        subtitle: "Paid so far today",
-        gradient: "from-rose-500/20 to-rose-500/5",
-        iconBg: "bg-rose-500",
+        subtitle: "CURRENT SESSION",
+        statusType: "taxToday",
       },
       {
-        title: "Daily Average",
+        title: "DAILY AVG",
         value: parseFloat(avgDailyTax) || 0,
         format: currency,
-        subtitle: "Per day tracked",
-        gradient: "from-amber-500/20 to-amber-500/5",
-        iconBg: "bg-amber-500",
+        subtitle: "PER DAY TRACKED",
+        statusType: "tax",
       },
       {
-        title: "Total Tax Paid",
+        title: "TOTAL TAX",
         value: parseFloat(totalTax) || 0,
         format: currency,
-        subtitle: "This year",
-        gradient: "from-chart-1/20 to-chart-1/5",
-        iconBg: "bg-chart-1",
+        subtitle: "THIS CYCLE",
+        statusType: "tax",
       },
       {
-        title: "Total Spending",
+        title: "EXPENDITURE",
         value: parseFloat(totalSpent) || 0,
         format: currency,
-        subtitle: "Tracked amount",
-        gradient: "from-chart-2/20 to-chart-2/5",
-        iconBg: "bg-chart-2",
+        subtitle: "TRACKED AMOUNT",
+        statusType: "spending",
       },
       {
-        title: "Tax Rate",
+        title: "TAX RATIO",
         value: taxShare || 0,
         format: formatPercent,
-        subtitle: "Of total spending",
-        gradient: "from-chart-3/20 to-chart-3/5",
-        iconBg: "bg-chart-3",
+        subtitle: "OF TOTAL SPEND",
+        statusType: "taxRate",
       },
       {
-        title: "Transactions",
+        title: "TRANSACTIONS",
         value: transactionCount,
         format: integer,
-        subtitle: "Total logged",
-        gradient: "from-chart-4/20 to-chart-4/5",
-        iconBg: "bg-chart-4",
+        subtitle: "RECORDS LOGGED",
+        statusType: "count",
       },
     ];
   }, [avgDailyTax, taxShare, todayTax, totalSpent, totalTax, transactionCount, userCurrency]);
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+    <motion.div
+      className="grid gap-4 sm:grid-cols-2 md:grid-cols-3"
+      variants={staggerContainerVariants}
+      initial={reducedMotion ? "visible" : "hidden"}
+      animate="visible"
+    >
       {cards.map((card, i) => (
         <motion.div
           key={card.title}
-          className="rounded-xl"
+          variants={cardBootVariants}
+          custom={i}
           whileHover={
             reducedMotion
               ? undefined
               : {
-                y: -4,
-                boxShadow:
-                  "0 0 0 1px var(--accent-warm), 0 20px 40px -12px rgba(0,0,0,0.3)",
-              }
+                  y: -4,
+                  boxShadow: "0 8px 24px -8px oklch(0 0 0 / 0.12)",
+                }
           }
           transition={{ duration: 0.2 }}
         >
-          <Card
-            className={cn(
-              "relative overflow-hidden border-0 bg-gradient-to-br shadow-lg",
-              card.gradient
-            )}
-            style={{ animationDelay: `${i * 50}ms` }}
-          >
-            <div
-              className={cn(
-                "absolute right-4 top-4 h-12 w-12 rounded-xl opacity-20",
-                card.iconBg
-              )}
-            />
+          <Card variant="retro" className="relative overflow-hidden">
+            {/* Status LED */}
+            <div className="absolute right-4 top-4">
+              <StatusLED
+                status={getStatusFromValue(card.value, card.statusType)}
+                size="sm"
+              />
+            </div>
+
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
+              <CardTitle retro className="text-xs">
                 {card.title}
               </CardTitle>
             </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold tracking-tight">
+
+            <CardContent className="space-y-1">
+              {/* Large accent number */}
+              <div className="font-mono text-3xl font-bold tracking-tight text-accent">
                 <AnimatedValue value={card.value} format={card.format} />
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
+
+              {/* Subtitle */}
+              <p className="font-display text-[10px] uppercase tracking-widest text-muted-foreground">
                 {card.subtitle}
               </p>
             </CardContent>
+
+            {/* Bottom accent line */}
+            <div className="absolute bottom-0 left-4 right-4 h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
           </Card>
         </motion.div>
       ))}
-    </div>
+    </motion.div>
   );
 });

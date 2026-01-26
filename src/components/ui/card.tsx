@@ -1,15 +1,41 @@
 import * as React from "react"
+import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
-function Card({ className, ...props }: React.ComponentProps<"div">) {
+const cardVariants = cva(
+  "flex flex-col gap-6 rounded-xl py-6",
+  {
+    variants: {
+      variant: {
+        default: "bg-card text-card-foreground border shadow-sm",
+        retro: [
+          "bg-card text-card-foreground",
+          "border border-border",
+          "shadow-sm shadow-black/5",
+        ],
+        retroFlat: [
+          "bg-card/80 text-card-foreground",
+          "border border-border/50",
+          "shadow-sm shadow-black/5",
+        ],
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+    },
+  }
+)
+
+interface CardProps
+  extends React.ComponentProps<"div">,
+    VariantProps<typeof cardVariants> {}
+
+function Card({ className, variant, ...props }: CardProps) {
   return (
     <div
       data-slot="card"
-      className={cn(
-        "bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-6 shadow-sm",
-        className
-      )}
+      className={cn(cardVariants({ variant }), className)}
       {...props}
     />
   )
@@ -28,11 +54,19 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+interface CardTitleProps extends React.ComponentProps<"div"> {
+  retro?: boolean;
+}
+
+function CardTitle({ className, retro, ...props }: CardTitleProps) {
   return (
     <div
       data-slot="card-title"
-      className={cn("leading-none font-semibold", className)}
+      className={cn(
+        "leading-none font-semibold",
+        retro && "font-display uppercase tracking-wider text-primary text-sm",
+        className
+      )}
       {...props}
     />
   )
@@ -89,4 +123,5 @@ export {
   CardAction,
   CardDescription,
   CardContent,
+  cardVariants,
 }
