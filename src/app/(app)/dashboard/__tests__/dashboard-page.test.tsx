@@ -95,7 +95,7 @@ describe("DashboardPage", () => {
     render(<DashboardPage />);
 
     expect(
-      await screen.findByText(/No categorized receipts yet\./i)
+      await screen.findByText(/NO CATEGORIZED DATA/i)
     ).toBeInTheDocument();
   });
 });

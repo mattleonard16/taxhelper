@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { CATEGORY_CODES } from './categories';
 
 // Transaction type enum matching Prisma
-export const TransactionTypeSchema = z.enum(['SALES_TAX', 'INCOME_TAX', 'OTHER']);
+export const TransactionTypeSchema = z.enum(['SALES_TAX', 'INCOME_TAX', 'INCOME', 'OTHER']);
 export type TransactionType = z.infer<typeof TransactionTypeSchema>;
 
 // Transaction priority enum matching Prisma
@@ -181,6 +181,116 @@ export const insightStateSchema = z
         message: "At least one of dismissed or pinned must be provided",
     });
 export type InsightStateInput = z.infer<typeof insightStateSchema>;
+
+// YoY insights query params
+export const yoyQuerySchema = z.object({
+    years: z.coerce.number().int().min(1).max(5).default(1),
+});
+export type YoyQueryInput = z.infer<typeof yoyQuerySchema>;
+
+// =============================================================================
+// Custom Deduction Rules (Feature 1)
+// =============================================================================
+
+export const DeductionCategorySchema = z.enum([
+    'HOME_OFFICE',
+    'BUSINESS_TRAVEL',
+    'OFFICE_SUPPLIES',
+    'PROFESSIONAL_DEVELOPMENT',
+    'HEALTH',
+    'CHARITY',
+]);
+export type DeductionCategoryType = z.infer<typeof DeductionCategorySchema>;
+
+export const createDeductionRuleSchema = z.object({
+    name: z.string().min(1, 'Name is required').max(100),
+    category: DeductionCategorySchema,
+    keywords: z.array(z.string().min(1).max(50)).min(1, 'At least one keyword required').max(20),
+    deductionPercent: z.number().min(0).max(1, 'Deduction percent must be between 0 and 1'),
+    irsCategory: z.string().min(1).max(200),
+    baseConfidence: z.number().min(0).max(1).default(0.5),
+    priority: z.number().int().min(0).max(1000).default(100),
+    isActive: z.boolean().default(true),
+});
+export type CreateDeductionRuleInput = z.infer<typeof createDeductionRuleSchema>;
+
+export const updateDeductionRuleSchema = z.object({
+    name: z.string().min(1).max(100).optional(),
+    category: DeductionCategorySchema.optional(),
+    keywords: z.array(z.string().min(1).max(50)).min(1).max(20).optional(),
+    deductionPercent: z.number().min(0).max(1).optional(),
+    irsCategory: z.string().min(1).max(200).optional(),
+    baseConfidence: z.number().min(0).max(1).optional(),
+    priority: z.number().int().min(0).max(1000).optional(),
+    isActive: z.boolean().optional(),
+});
+export type UpdateDeductionRuleInput = z.infer<typeof updateDeductionRuleSchema>;
+
+// =============================================================================
+// Tax Profile (Feature 3)
+// =============================================================================
+
+export const FilingStatusSchema = z.enum([
+    'SINGLE',
+    'MARRIED_FILING_JOINTLY',
+    'MARRIED_FILING_SEPARATELY',
+    'HEAD_OF_HOUSEHOLD',
+]);
+export type FilingStatusType = z.infer<typeof FilingStatusSchema>;
+
+export const SafeHarborMethodSchema = z.enum([
+    'PRIOR_YEAR_100',
+    'PRIOR_YEAR_110',
+    'CURRENT_YEAR_90',
+]);
+export type SafeHarborMethodType = z.infer<typeof SafeHarborMethodSchema>;
+
+const STATE_CODES = [
+    'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA',
+    'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD',
+    'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ',
+    'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC',
+    'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY', 'DC',
+] as const;
+
+export const updateTaxProfileSchema = z.object({
+    filingStatus: FilingStatusSchema.optional(),
+    stateTaxRate: z.number().min(0).max(0.15).nullish(),
+    stateCode: z.enum(STATE_CODES).nullish(),
+    isSelfEmployed: z.boolean().optional(),
+    priorYearTax: z.number().min(0).nullish(),
+    priorYearAGI: z.number().min(0).nullish(),
+});
+export type UpdateTaxProfileInput = z.infer<typeof updateTaxProfileSchema>;
+
+// =============================================================================
+// Quarterly Payments (Feature 3)
+// =============================================================================
+
+export const createQuarterlyPaymentSchema = z.object({
+    taxYear: z.number().int().min(2020).max(2030),
+    quarter: z.number().int().min(1).max(4),
+    paidAmount: z.number().min(0),
+    paidDate: dateStringSchema.optional(),
+    paymentMethod: z.string().max(50).optional(),
+    confirmationNum: z.string().max(100).optional(),
+    notes: z.string().max(500).optional(),
+});
+export type CreateQuarterlyPaymentInput = z.infer<typeof createQuarterlyPaymentSchema>;
+
+export const updateQuarterlyPaymentSchema = z.object({
+    paidAmount: z.number().min(0).optional(),
+    paidDate: dateStringSchema.nullish(),
+    paymentMethod: z.string().max(50).nullish(),
+    confirmationNum: z.string().max(100).nullish(),
+    notes: z.string().max(500).nullish(),
+});
+export type UpdateQuarterlyPaymentInput = z.infer<typeof updateQuarterlyPaymentSchema>;
+
+export const quarterlyEstimatesQuerySchema = z.object({
+    taxYear: z.coerce.number().int().min(2020).max(2030).optional(),
+});
+export type QuarterlyEstimatesQueryInput = z.infer<typeof quarterlyEstimatesQuerySchema>;
 
 /**
  * Parses and validates request body with a Zod schema

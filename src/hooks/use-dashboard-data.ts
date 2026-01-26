@@ -38,6 +38,12 @@ export function useDashboardData() {
   const [error, setError] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const cacheRef = useRef<CacheEntry | null>(null);
+  const dataRef = useRef<DashboardData>(DEFAULT_DASHBOARD_DATA);
+
+  // Sync ref with state to avoid stale closures in useCallback
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
   const fetchDashboardData = useCallback(async (isInitial: boolean) => {
     // Abort any in-flight request before starting a new one
@@ -89,9 +95,9 @@ export function useDashboardData() {
       }
 
       const newData: DashboardData = {
-        summary: summaryData ?? data.summary,
-        transactions: transactionsData?.transactions ?? data.transactions,
-        receiptStats: receiptStatsData ?? data.receiptStats,
+        summary: summaryData ?? dataRef.current.summary,
+        transactions: transactionsData?.transactions ?? dataRef.current.transactions,
+        receiptStats: receiptStatsData ?? dataRef.current.receiptStats,
       };
 
       // Update cache with fresh data

@@ -79,7 +79,18 @@ export default function InsightsPage() {
         { signal: controller.signal, timeoutMs: INSIGHTS_FETCH_TIMEOUT_MS }
       );
       if (!insightsRes.ok) {
-        throw new Error("Failed to load insights");
+        // Handle specific error cases
+        if (insightsRes.status === 401) {
+          // Session expired or user not authenticated - redirect to sign in
+          window.location.href = "/auth/signin";
+          return;
+        }
+        if (insightsRes.status === 404) {
+          // User not found in database - this can happen after account issues
+          console.error("User not found in database");
+        }
+        const errorData = await insightsRes.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to load insights");
       }
 
       const insightsData = await insightsRes.json();
@@ -123,7 +134,9 @@ export default function InsightsPage() {
         return;
       }
       console.error("Error fetching insights:", error);
-      toast.error("Failed to load insights");
+      const message = error instanceof Error ? error.message : "Failed to load insights";
+      toast.error(message);
+      setInsights([]);
       setTransactions([]);
     } finally {
       setLoading(false);

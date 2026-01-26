@@ -19,6 +19,7 @@ import {
   EyeOff,
   HelpCircle,
   X,
+  Calendar,
 } from "lucide-react";
 import type { Insight } from "@/lib/insights";
 import type { Transaction } from "@/types";
@@ -43,6 +44,7 @@ const INSIGHT_ICONS = {
   SPIKE: AlertTriangle,
   DUPLICATE: Copy,
   DEDUCTION: BadgeDollarSign,
+  YOY_COMPARISON: Calendar,
 } as const;
 
 const INSIGHT_COLORS = {
@@ -51,6 +53,7 @@ const INSIGHT_COLORS = {
   SPIKE: "bg-orange-500/20 text-orange-600 border-orange-500/30",
   DUPLICATE: "bg-purple-500/20 text-purple-600 border-purple-500/30",
   DEDUCTION: "bg-emerald-500/20 text-emerald-600 border-emerald-500/30",
+  YOY_COMPARISON: "bg-blue-500/20 text-blue-600 border-blue-500/30",
 } as const;
 
 function getSeverityColor(score: number): string {

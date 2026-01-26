@@ -6,7 +6,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/format";
 import { useCurrency } from "@/hooks/use-user-settings";
-import { getCategoryColor } from "@/lib/categories";
 import { ArrowRight } from "lucide-react";
 
 export interface CategoryData {
@@ -18,6 +17,20 @@ export interface CategoryData {
 
 interface CategoryBreakdownChartProps {
   categories: CategoryData[];
+}
+
+// Category color palette for light background
+const RETRO_COLORS = [
+  "oklch(0.45 0.15 155)", // Teal
+  "oklch(0.55 0.16 75)",  // Amber
+  "oklch(0.50 0.15 195)", // Cyan
+  "oklch(0.40 0.12 155)", // Darker teal
+  "oklch(0.50 0.12 75)",  // Darker amber
+  "oklch(0.45 0.12 195)", // Darker cyan
+];
+
+function getRetroCategoryColor(index: number): string {
+  return RETRO_COLORS[index % RETRO_COLORS.length];
 }
 
 export function formatCategoryPercent(value: number, total: number): string {
@@ -34,49 +47,57 @@ export function formatCategoryPercent(value: number, total: number): string {
 export function CategoryBreakdownChart({ categories }: CategoryBreakdownChartProps) {
   const userCurrency = useCurrency();
 
-  const chartData = categories.map((cat) => ({
+  const chartData = categories.map((cat, index) => ({
     name: cat.category,
     value: cat.amount,
     code: cat.categoryCode,
     count: cat.count,
+    color: getRetroCategoryColor(index),
   }));
 
   const total = chartData.reduce((sum, d) => sum + d.value, 0);
 
   return (
-    <Card className="border-0 bg-card/50 shadow-lg backdrop-blur">
+    <Card variant="retro" className="crt-screen">
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-lg font-semibold">Expenses by Category</CardTitle>
-        <Button variant="ghost" size="sm" asChild>
+        <CardTitle retro>EXPENSE CATEGORIES</CardTitle>
+        <Button variant="ghost" size="sm" asChild className="retro-button text-xs">
           <Link href="/transactions">
-            View all <ArrowRight className="ml-1 h-4 w-4" />
+            VIEW ALL <ArrowRight className="ml-1 h-3 w-3" />
           </Link>
         </Button>
       </CardHeader>
       <CardContent>
         {chartData.length === 0 ? (
-          <div className="flex h-[300px] items-center justify-center text-muted-foreground">
-            No categorized receipts yet.
+          <div className="flex h-[300px] items-center justify-center font-mono text-sm text-muted-foreground">
+            <span className="terminal-cursor">NO CATEGORIZED DATA</span>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-6 lg:flex-row lg:justify-between">
             <ResponsiveContainer width="100%" height={240}>
               <PieChart>
+                <defs>
+                  <filter id="categoryGlow" x="-50%" y="-50%" width="200%" height="200%">
+                    <feGaussianBlur stdDeviation="3" result="coloredBlur" />
+                    <feMerge>
+                      <feMergeNode in="coloredBlur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
                 <Pie
                   data={chartData}
                   cx="50%"
                   cy="50%"
-                  innerRadius={60}
-                  outerRadius={100}
-                  paddingAngle={4}
+                  innerRadius={55}
+                  outerRadius={95}
+                  paddingAngle={3}
                   dataKey="value"
                   strokeWidth={0}
+                  filter="url(#categoryGlow)"
                 >
                   {chartData.map((item) => (
-                    <Cell 
-                      key={`cell-${item.code}`} 
-                      fill={getCategoryColor(item.code)} 
-                    />
+                    <Cell key={`cell-${item.code}`} fill={item.color} />
                   ))}
                 </Pie>
                 <Tooltip
@@ -84,13 +105,15 @@ export function CategoryBreakdownChart({ categories }: CategoryBreakdownChartPro
                     if (active && payload && payload.length) {
                       const data = payload[0].payload;
                       return (
-                        <div className="rounded-lg border border-border bg-popover px-3 py-2 shadow-xl">
-                          <p className="text-xs text-muted-foreground">{data.name}</p>
-                          <p className="text-sm font-semibold">
+                        <div className="bg-card border border-border rounded-lg px-3 py-2 shadow-lg">
+                          <p className="font-display text-[10px] uppercase tracking-wider text-muted-foreground">
+                            {data.name}
+                          </p>
+                          <p className="font-mono text-sm font-semibold text-accent">
                             {formatCurrency(data.value, userCurrency)}
                           </p>
-                          <p className="text-xs text-muted-foreground">
-                            {data.count} receipt{data.count !== 1 ? "s" : ""} ({formatCategoryPercent(data.value, total)})
+                          <p className="font-mono text-xs text-muted-foreground">
+                            {data.count} ITEM{data.count !== 1 ? "S" : ""} ({formatCategoryPercent(data.value, total)})
                           </p>
                         </div>
                       );
@@ -100,20 +123,31 @@ export function CategoryBreakdownChart({ categories }: CategoryBreakdownChartPro
                 />
               </PieChart>
             </ResponsiveContainer>
-            <div className="flex flex-wrap gap-4 lg:flex-col lg:gap-3">
-              {chartData.slice(0, 6).map((item) => (
+
+            {/* Ranked legend */}
+            <div className="flex flex-wrap gap-4 lg:flex-col lg:gap-2">
+              {chartData.slice(0, 6).map((item, index) => (
                 <Link
                   key={item.code}
                   href={`/transactions?category=${encodeURIComponent(item.code)}`}
-                  className="flex items-center gap-3 rounded-lg p-1.5 -m-1.5 transition-colors hover:bg-muted/50"
+                  className="group flex items-center gap-3 rounded-lg p-2 -m-2 transition-all hover:bg-secondary"
                 >
+                  {/* Rank number */}
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    [{String(index + 1).padStart(2, "0")}]
+                  </span>
+                  {/* Color indicator */}
                   <div
-                    className="h-3 w-3 rounded-full"
-                    style={{ backgroundColor: getCategoryColor(item.code) }}
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{
+                      backgroundColor: item.color,
+                    }}
                   />
-                  <div>
-                    <p className="text-sm font-medium">{item.name}</p>
-                    <p className="text-xs text-muted-foreground">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-display text-xs uppercase tracking-wider text-foreground group-hover:text-primary truncate">
+                      {item.name}
+                    </p>
+                    <p className="font-mono text-xs text-muted-foreground">
                       {formatCurrency(item.value, userCurrency)}
                     </p>
                   </div>

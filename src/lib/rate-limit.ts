@@ -70,6 +70,7 @@ let redisRateLimiter: Ratelimit | null = null;
 let memoryRateLimiter: InMemoryRateLimiter | null = null;
 const customLimiters = new Map<string, Ratelimit>();
 let redisClient: Redis | null = null;
+let warnedAboutInMemoryFallback = false;
 
 function getRedisClient(): Redis {
     if (!redisClient) {
@@ -99,6 +100,15 @@ function getRateLimiter(): Ratelimit | InMemoryRateLimiter {
     }
 
     // Fall back to in-memory for development
+    // Warn once in production - in-memory limiters don't work across serverless instances
+    if (process.env.NODE_ENV === 'production' && !warnedAboutInMemoryFallback) {
+        warnedAboutInMemoryFallback = true;
+        console.warn(
+            '[rate-limit] Using in-memory fallback in production. ' +
+            'Rate limiting will not work across serverless instances. ' +
+            'Configure UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN for proper rate limiting.'
+        );
+    }
     if (!memoryRateLimiter) {
         memoryRateLimiter = new InMemoryRateLimiter();
     }

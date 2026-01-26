@@ -37,13 +37,16 @@ export const authOptions: NextAuthOptions = {
         }
 
         // Dev login - read env vars at runtime for proper E2E testing
+        // Extra VERCEL_ENV check prevents accidental enablement on Vercel production
         const devLoginEnabled = process.env.ENABLE_DEV_LOGIN === "true";
-        const devLoginAllowed = devLoginEnabled && process.env.NODE_ENV !== "production";
+        const devLoginAllowed = devLoginEnabled &&
+          process.env.NODE_ENV !== "production" &&
+          process.env.VERCEL_ENV !== "production";
         const devLoginEmail = devLoginAllowed
-          ? process.env.DEV_LOGIN_EMAIL || process.env.NEXT_PUBLIC_DEV_LOGIN_EMAIL
+          ? process.env.DEV_LOGIN_EMAIL
           : undefined;
         const devLoginPassword = devLoginAllowed
-          ? process.env.DEV_LOGIN_PASSWORD || process.env.NEXT_PUBLIC_DEV_LOGIN_PASSWORD
+          ? process.env.DEV_LOGIN_PASSWORD
           : undefined;
         const devLoginConfigured = Boolean(devLoginEmail && devLoginPassword);
         const isDevEmail =

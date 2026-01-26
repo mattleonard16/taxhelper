@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcrypt";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { getRequestId, attachRequestId } from "@/lib/api-utils";
+import { checkRateLimit, RateLimitConfig, rateLimitedResponse } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
 
 const registerSchema = z.object({
     email: z.string().email("Invalid email address"),
@@ -10,19 +13,27 @@ const registerSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+    const requestId = getRequestId(request);
+
     try {
         const body = await request.json();
         const parseResult = registerSchema.safeParse(body);
 
         if (!parseResult.success) {
             const errors = parseResult.error.issues.map(i => i.message).join(", ");
-            return NextResponse.json(
-                { error: errors },
-                { status: 400 }
+            return attachRequestId(
+                NextResponse.json({ error: errors }, { status: 400 }),
+                requestId
             );
         }
 
         const { email, password, name } = parseResult.data;
+
+        // Rate limiting based on email to prevent brute force
+        const rateLimitResult = await checkRateLimit(email, RateLimitConfig.auth);
+        if (!rateLimitResult.success) {
+            return attachRequestId(rateLimitedResponse(rateLimitResult), requestId);
+        }
 
         // Check if user already exists
         const existingUser = await prisma.user.findUnique({
@@ -30,9 +41,12 @@ export async function POST(request: NextRequest) {
         });
 
         if (existingUser) {
-            return NextResponse.json(
-                { error: "An account with this email already exists" },
-                { status: 409 }
+            return attachRequestId(
+                NextResponse.json(
+                    { error: "An account with this email already exists" },
+                    { status: 409 }
+                ),
+                requestId
             );
         }
 
@@ -48,15 +62,26 @@ export async function POST(request: NextRequest) {
             },
         });
 
-        return NextResponse.json(
-            { message: "Account created successfully", userId: user.id },
-            { status: 201 }
+        return attachRequestId(
+            NextResponse.json(
+                { message: "Account created successfully", userId: user.id },
+                { status: 201 }
+            ),
+            requestId
         );
     } catch (error) {
-        console.error("Registration error:", error);
-        return NextResponse.json(
-            { error: "An error occurred during registration" },
-            { status: 500 }
+        logger.error("Registration error", {
+            requestId,
+            path: request.nextUrl.pathname,
+            method: request.method,
+            error,
+        });
+        return attachRequestId(
+            NextResponse.json(
+                { error: "An error occurred during registration" },
+                { status: 500 }
+            ),
+            requestId
         );
     }
 }

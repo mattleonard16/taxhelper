@@ -14,11 +14,8 @@ import { Suspense } from "react";
 // Check for optional auth providers
 const hasGoogle = process.env.NEXT_PUBLIC_HAS_GOOGLE_AUTH === "true";
 const hasEmail = process.env.NEXT_PUBLIC_HAS_EMAIL_AUTH === "true";
+// Dev login availability shown based on env flag only - credentials fetched server-side
 const devLoginEnabled = process.env.NEXT_PUBLIC_ENABLE_DEV_LOGIN === "true";
-const devLoginEmail = process.env.NEXT_PUBLIC_DEV_LOGIN_EMAIL;
-const devLoginPassword = process.env.NEXT_PUBLIC_DEV_LOGIN_PASSWORD;
-const devLoginAvailable =
-  devLoginEnabled && Boolean(devLoginEmail && devLoginPassword);
 
 const getSafeCallbackUrl = (value: string | null) => {
   if (!value) return "/dashboard";
@@ -83,14 +80,24 @@ function SignInForm() {
   };
 
   const handleDevLogin = async () => {
-    if (!devLoginAvailable || !devLoginEmail || !devLoginPassword) return;
+    if (!devLoginEnabled) return;
 
     setError("");
     setLoading(true);
     try {
+      // Fetch credentials from server-side API (not exposed in client bundle)
+      const credResponse = await fetch("/api/auth/dev-credentials");
+      if (!credResponse.ok) {
+        setError("Dev login not available");
+        setLoading(false);
+        return;
+      }
+
+      const { email: devEmail, password: devPassword } = await credResponse.json();
+
       const result = await signIn("credentials", {
-        email: devLoginEmail,
-        password: devLoginPassword,
+        email: devEmail,
+        password: devPassword,
         redirect: false,
       });
 
@@ -176,7 +183,7 @@ function SignInForm() {
         </p>
 
         {/* Optional: Dev Login */}
-        {devLoginAvailable && (
+        {devLoginEnabled && (
           <>
             <div className="relative">
               <Separator />

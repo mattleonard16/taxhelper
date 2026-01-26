@@ -17,16 +17,17 @@ interface TaxByTypeChartProps {
   data: ByTypeData;
 }
 
+// Chart colors for light background
 const COLORS = [
-  "oklch(0.65 0.22 150)", // Green - Sales Tax
-  "oklch(0.6 0.2 270)",   // Purple - Income Tax
-  "oklch(0.7 0.18 45)",   // Orange - Other
+  "oklch(0.45 0.15 155)", // Teal - Sales Tax
+  "oklch(0.55 0.16 75)",  // Amber - Income Tax
+  "oklch(0.50 0.15 195)", // Cyan - Other
 ];
 
 const LABELS: Record<string, string> = {
-  SALES_TAX: "Sales Tax",
-  INCOME_TAX: "Income Tax",
-  OTHER: "Other",
+  SALES_TAX: "SALES",
+  INCOME_TAX: "INCOME",
+  OTHER: "OTHER",
 };
 
 export function TaxByTypeChart({ data }: TaxByTypeChartProps) {
@@ -41,33 +42,43 @@ export function TaxByTypeChart({ data }: TaxByTypeChartProps) {
   const total = chartData.reduce((sum, d) => sum + d.value, 0);
 
   return (
-    <Card className="border-0 bg-card/50 shadow-lg backdrop-blur">
+    <Card variant="retro" className="crt-screen">
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-lg font-semibold">Tax by Type</CardTitle>
-        <Button variant="ghost" size="sm" asChild>
+        <CardTitle retro>TAX ALLOCATION</CardTitle>
+        <Button variant="ghost" size="sm" asChild className="retro-button text-xs">
           <Link href="/transactions">
-            View all <ArrowRight className="ml-1 h-4 w-4" />
+            VIEW ALL <ArrowRight className="ml-1 h-3 w-3" />
           </Link>
         </Button>
       </CardHeader>
       <CardContent>
         {chartData.length === 0 ? (
-          <div className="flex h-[300px] items-center justify-center text-muted-foreground">
-            No tax data yet.
+          <div className="flex h-[300px] items-center justify-center font-mono text-sm text-muted-foreground">
+            <span className="terminal-cursor">AWAITING DATA</span>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-6 lg:flex-row lg:justify-between">
             <ResponsiveContainer width="100%" height={240}>
               <PieChart>
+                <defs>
+                  <filter id="pieGlow" x="-50%" y="-50%" width="200%" height="200%">
+                    <feGaussianBlur stdDeviation="3" result="coloredBlur" />
+                    <feMerge>
+                      <feMergeNode in="coloredBlur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
                 <Pie
                   data={chartData}
                   cx="50%"
                   cy="50%"
-                  innerRadius={60}
-                  outerRadius={100}
-                  paddingAngle={4}
+                  innerRadius={55}
+                  outerRadius={95}
+                  paddingAngle={3}
                   dataKey="value"
                   strokeWidth={0}
+                  filter="url(#pieGlow)"
                 >
                   {chartData.map((_, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
@@ -78,12 +89,14 @@ export function TaxByTypeChart({ data }: TaxByTypeChartProps) {
                     if (active && payload && payload.length) {
                       const data = payload[0].payload;
                       return (
-                        <div className="rounded-lg border border-border bg-popover px-3 py-2 shadow-xl">
-                          <p className="text-xs text-muted-foreground">{data.name}</p>
-                          <p className="text-sm font-semibold">
+                        <div className="bg-card border border-border rounded-lg px-3 py-2 shadow-lg">
+                          <p className="font-display text-[10px] uppercase tracking-wider text-muted-foreground">
+                            {data.name}
+                          </p>
+                          <p className="font-mono text-sm font-semibold text-accent">
                             {formatCurrency(data.value)}
                           </p>
-                          <p className="text-xs text-muted-foreground">
+                          <p className="font-mono text-xs text-muted-foreground">
                             {((data.value / total) * 100).toFixed(1)}%
                           </p>
                         </div>
@@ -94,20 +107,27 @@ export function TaxByTypeChart({ data }: TaxByTypeChartProps) {
                 />
               </PieChart>
             </ResponsiveContainer>
+
+            {/* Legend */}
             <div className="flex flex-row gap-6 lg:flex-col lg:gap-3">
               {chartData.map((item, index) => (
                 <Link
                   key={item.key}
                   href={`/transactions?type=${encodeURIComponent(item.key)}`}
-                  className="flex items-center gap-3 rounded-lg p-1.5 -m-1.5 transition-colors hover:bg-muted/50"
+                  className="group flex items-center gap-3 rounded-lg p-2 -m-2 transition-all hover:bg-secondary"
                 >
+                  {/* Color indicator */}
                   <div
-                    className="h-3 w-3 rounded-full"
-                    style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{
+                      backgroundColor: COLORS[index % COLORS.length],
+                    }}
                   />
                   <div>
-                    <p className="text-sm font-medium">{item.name}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="font-display text-xs uppercase tracking-wider text-foreground group-hover:text-primary">
+                      {item.name}
+                    </p>
+                    <p className="font-mono text-xs text-muted-foreground">
                       {formatCurrency(item.value)}
                     </p>
                   </div>
@@ -120,4 +140,3 @@ export function TaxByTypeChart({ data }: TaxByTypeChartProps) {
     </Card>
   );
 }
-

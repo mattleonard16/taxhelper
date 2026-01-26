@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/format";
 import { ArrowRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface MerchantData {
   merchant: string;
@@ -15,23 +16,44 @@ interface TopMerchantsProps {
   merchants: MerchantData[];
 }
 
+function LEDProgressBar({ percentage }: { percentage: number }) {
+  const segments = 12;
+  const activeSegments = Math.round((percentage / 100) * segments);
+
+  return (
+    <div className="flex h-2 gap-0.5">
+      {Array.from({ length: segments }).map((_, i) => (
+        <div
+          key={i}
+          className={cn(
+            "flex-1 rounded-sm transition-all duration-200",
+            i < activeSegments
+              ? "bg-accent"
+              : "bg-secondary"
+          )}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function TopMerchants({ merchants }: TopMerchantsProps) {
   const maxTax = merchants.length > 0 ? Math.max(...merchants.map((m) => parseFloat(m.tax))) : 0;
 
   return (
-    <Card className="border-0 bg-card/50 shadow-lg backdrop-blur">
+    <Card variant="retro" className="crt-screen">
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-lg font-semibold">Top Merchants by Tax</CardTitle>
-        <Button variant="ghost" size="sm" asChild>
+        <CardTitle retro>TOP VENDORS</CardTitle>
+        <Button variant="ghost" size="sm" asChild className="retro-button text-xs">
           <Link href="/transactions">
-            View all <ArrowRight className="ml-1 h-4 w-4" />
+            VIEW ALL <ArrowRight className="ml-1 h-3 w-3" />
           </Link>
         </Button>
       </CardHeader>
       <CardContent>
         {merchants.length === 0 ? (
-          <div className="flex h-[200px] items-center justify-center text-muted-foreground">
-            No merchant data yet.
+          <div className="flex h-[200px] items-center justify-center font-mono text-sm text-muted-foreground">
+            <span className="terminal-cursor">AWAITING DATA</span>
           </div>
         ) : (
           <div className="space-y-4">
@@ -43,25 +65,26 @@ export function TopMerchants({ merchants }: TopMerchantsProps) {
                 <Link
                   key={merchant.merchant}
                   href={`/transactions?search=${encodeURIComponent(merchant.merchant)}`}
-                  className="block space-y-2 rounded-lg p-2 -mx-2 transition-colors hover:bg-muted/50"
+                  className="group block space-y-2 rounded-lg p-3 -mx-3 transition-all hover:bg-primary/10"
                 >
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-secondary text-xs font-medium">
-                        {index + 1}
+                    <div className="flex items-center gap-3 min-w-0">
+                      {/* Rank indicator */}
+                      <span className="font-mono text-[10px] text-muted-foreground shrink-0">
+                        [{String(index + 1).padStart(2, "0")}]
                       </span>
-                      <span className="font-medium">{merchant.merchant}</span>
+                      {/* Merchant name - terminal style with dots */}
+                      <span className="font-mono text-sm text-foreground truncate group-hover:text-primary">
+                        {merchant.merchant.toUpperCase()}
+                      </span>
                     </div>
-                    <span className="font-semibold text-chart-1">
+                    {/* Amount */}
+                    <span className="font-mono text-sm font-semibold text-accent shrink-0 ml-2">
                       {formatCurrency(taxAmount)}
                     </span>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-secondary">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-chart-1 to-chart-2 transition-all duration-500"
-                      style={{ width: `${percentage}%` }}
-                    />
-                  </div>
+                  {/* LED progress bar */}
+                  <LEDProgressBar percentage={percentage} />
                 </Link>
               );
             })}
@@ -71,4 +94,3 @@ export function TopMerchants({ merchants }: TopMerchantsProps) {
     </Card>
   );
 }
-

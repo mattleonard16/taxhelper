@@ -4,15 +4,13 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { StatusLED } from "@/components/ui/status-led";
 import { cn } from "@/lib/utils";
 import {
-  CheckCircle2,
-  Circle,
   Plus,
   Receipt,
   Settings,
   Lightbulb,
-  Sparkles,
   X,
   Loader2,
   Trash2,
@@ -32,6 +30,27 @@ interface ChecklistItem {
 interface OnboardingChecklistProps {
   onAddTransaction: () => void;
   onRefreshData: () => void;
+}
+
+function BootProgressBar({ progress }: { progress: number }) {
+  const segments = 20;
+  const activeSegments = Math.round((progress / 100) * segments);
+
+  return (
+    <div className="flex h-3 gap-0.5">
+      {Array.from({ length: segments }).map((_, i) => (
+        <div
+          key={i}
+          className={cn(
+            "flex-1 rounded-sm transition-all duration-200",
+            i < activeSegments
+              ? "bg-accent"
+              : "bg-secondary"
+          )}
+        />
+      ))}
+    </div>
+  );
 }
 
 export function OnboardingChecklist({
@@ -62,7 +81,6 @@ export function OnboardingChecklist({
     fetchStatus();
   }, [fetchStatus]);
 
-  // Check localStorage for dismissal
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
@@ -102,7 +120,6 @@ export function OnboardingChecklist({
         toast.success(`Loaded ${data.created} sample transactions`);
       }
 
-      // Refresh dashboard data and onboarding status
       await fetchStatus();
       onRefreshData();
     } catch (error) {
@@ -127,7 +144,6 @@ export function OnboardingChecklist({
       const data = await response.json();
       toast.success(data.message);
 
-      // Refresh dashboard data and onboarding status
       await fetchStatus();
       onRefreshData();
     } catch (error) {
@@ -138,7 +154,6 @@ export function OnboardingChecklist({
     }
   };
 
-  // Don't render if loading, dismissed, or all complete
   if (loading) {
     return null;
   }
@@ -150,32 +165,32 @@ export function OnboardingChecklist({
   const checklistItems: ChecklistItem[] = [
     {
       id: "transaction",
-      label: "Add 1 transaction",
-      description: "Start tracking your spending",
+      label: "ADD TRANSACTION",
+      description: "Initialize spending tracker",
       href: "#",
       icon: Plus,
       completed: status?.hasTransaction ?? false,
     },
     {
       id: "receipt",
-      label: "Scan 1 receipt",
-      description: "Upload a receipt for OCR",
+      label: "SCAN RECEIPT",
+      description: "Upload for OCR processing",
       href: "/transactions",
       icon: Receipt,
       completed: status?.hasReceipt ?? false,
     },
     {
       id: "taxrate",
-      label: "Set your tax rate",
-      description: "Configure your default rate",
+      label: "SET TAX RATE",
+      description: "Configure default parameters",
       href: "/settings",
       icon: Settings,
       completed: status?.hasTaxRate ?? false,
     },
     {
       id: "insight",
-      label: "See your first insight",
-      description: "Discover spending patterns",
+      label: "VIEW INSIGHT",
+      description: "Access pattern analysis",
       href: "/insights",
       icon: Lightbulb,
       completed: status?.hasInsight ?? false,
@@ -186,84 +201,96 @@ export function OnboardingChecklist({
   const progress = (completedCount / checklistItems.length) * 100;
 
   return (
-    <Card className="relative overflow-hidden border-0 bg-gradient-to-br from-primary/10 via-accent/5 to-transparent shadow-lg">
+    <Card variant="retro" className="relative overflow-hidden crt-screen">
       {/* Dismiss button */}
       <button
         onClick={handleDismiss}
-        className="absolute right-3 top-3 rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="absolute right-3 top-3 z-20 rounded-full p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
         aria-label="Dismiss onboarding"
       >
         <X className="h-4 w-4" />
       </button>
 
       <CardHeader className="pb-3">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-primary" />
-          <CardTitle className="text-lg">Get Started</CardTitle>
+        <div className="flex items-center gap-3">
+          <StatusLED status={progress === 100 ? "ok" : "warning"} size="md" />
+          <CardTitle retro>SYSTEM INITIALIZATION</CardTitle>
         </div>
-        <p className="text-sm text-muted-foreground">
-          Complete these steps to get the most out of TaxHelper
+        <p className="font-mono text-xs text-muted-foreground mt-1">
+          COMPLETE SEQUENCE TO UNLOCK ALL FEATURES
         </p>
       </CardHeader>
 
-      <CardContent className="space-y-4">
-        {/* Progress bar */}
-        <div className="space-y-1">
-          <div className="flex justify-between text-xs text-muted-foreground">
-            <span>{completedCount} of {checklistItems.length} complete</span>
-            <span>{Math.round(progress)}%</span>
+      <CardContent className="space-y-5">
+        {/* Boot progress bar */}
+        <div className="space-y-2">
+          <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
+            <span>BOOT SEQUENCE</span>
+            <span>{completedCount}/{checklistItems.length} MODULES LOADED</span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full bg-gradient-to-r from-primary to-accent transition-all duration-500"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
+          <BootProgressBar progress={progress} />
         </div>
 
-        {/* Checklist items */}
+        {/* Checklist items - terminal style */}
         <ul className="space-y-2">
-          {checklistItems.map((item) => {
+          {checklistItems.map((item, index) => {
             const Icon = item.icon;
             const isTransaction = item.id === "transaction";
+            const statusCode = item.completed ? "[ OK ]" : "[PEND]";
 
             const content = (
               <div
                 className={cn(
-                  "flex items-center gap-3 rounded-lg p-3 transition-colors",
+                  "flex items-center gap-3 rounded-lg p-3 transition-all",
                   item.completed
-                    ? "bg-muted/50"
-                    : "bg-background/80 hover:bg-background"
+                    ? "bg-secondary/20"
+                    : "bg-secondary/40 hover:bg-secondary/60"
                 )}
               >
-                <div
+                {/* Status code */}
+                <span
                   className={cn(
-                    "flex h-8 w-8 items-center justify-center rounded-lg",
-                    item.completed
-                      ? "bg-primary/20 text-primary"
-                      : "bg-muted text-muted-foreground"
+                    "font-mono text-[10px] shrink-0 font-semibold",
+                    item.completed ? "text-accent" : "text-primary"
                   )}
                 >
-                  <Icon className="h-4 w-4" />
+                  {statusCode}
+                </span>
+
+                {/* Icon */}
+                <div
+                  className={cn(
+                    "flex h-7 w-7 items-center justify-center rounded",
+                    item.completed
+                      ? "bg-accent/20 text-accent"
+                      : "bg-primary/20 text-primary"
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" />
                 </div>
+
+                {/* Label and description */}
                 <div className="flex-1 min-w-0">
                   <p
                     className={cn(
-                      "text-sm font-medium",
-                      item.completed && "text-muted-foreground line-through"
+                      "font-display text-xs uppercase tracking-wider",
+                      item.completed
+                        ? "text-muted-foreground line-through"
+                        : "text-foreground"
                     )}
                   >
                     {item.label}
                   </p>
-                  <p className="text-xs text-muted-foreground truncate">
+                  <p className="font-mono text-[10px] text-muted-foreground truncate">
                     {item.description}
                   </p>
                 </div>
-                {item.completed ? (
-                  <CheckCircle2 className="h-5 w-5 flex-shrink-0 text-primary" />
-                ) : (
-                  <Circle className="h-5 w-5 flex-shrink-0 text-muted-foreground/50" />
-                )}
+
+                {/* LED indicator */}
+                <StatusLED
+                  status={item.completed ? "ok" : "inactive"}
+                  size="sm"
+                />
               </div>
             );
 
@@ -274,10 +301,7 @@ export function OnboardingChecklist({
             if (isTransaction) {
               return (
                 <li key={item.id}>
-                  <button
-                    onClick={onAddTransaction}
-                    className="w-full text-left"
-                  >
+                  <button onClick={onAddTransaction} className="w-full text-left">
                     {content}
                   </button>
                 </li>
@@ -295,29 +319,25 @@ export function OnboardingChecklist({
         </ul>
 
         {/* Sample data buttons */}
-        <div className="border-t pt-4">
+        <div className="border-t border-border/50 pt-4">
           {!status?.sampleDataLoaded ? (
             <>
               <Button
                 onClick={handleLoadSampleData}
                 disabled={loadingSampleData}
-                variant="outline"
-                className="w-full bg-gradient-to-r from-primary/10 to-accent/10 hover:from-primary/20 hover:to-accent/20"
+                className="w-full retro-button"
               >
                 {loadingSampleData ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Loading sample data...
+                    <span className="terminal-cursor">LOADING</span>
                   </>
                 ) : (
-                  <>
-                    <Sparkles className="mr-2 h-4 w-4" />
-                    Load sample data to explore
-                  </>
+                  "LOAD SAMPLE DATA"
                 )}
               </Button>
-              <p className="mt-2 text-center text-xs text-muted-foreground">
-                Creates demo transactions so you can see charts and insights
+              <p className="mt-2 text-center font-mono text-[10px] text-muted-foreground">
+                GENERATES DEMO TRANSACTIONS FOR TESTING
               </p>
             </>
           ) : (
@@ -331,17 +351,17 @@ export function OnboardingChecklist({
                 {clearingSampleData ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Clearing sample data...
+                    <span>CLEARING</span>
                   </>
                 ) : (
                   <>
                     <Trash2 className="mr-2 h-4 w-4" />
-                    Clear sample data
+                    PURGE SAMPLE DATA
                   </>
                 )}
               </Button>
-              <p className="mt-2 text-center text-xs text-muted-foreground">
-                Remove demo transactions when you&apos;re ready
+              <p className="mt-2 text-center font-mono text-[10px] text-muted-foreground">
+                REMOVE DEMO RECORDS WHEN READY
               </p>
             </>
           )}

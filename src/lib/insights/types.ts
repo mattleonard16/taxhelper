@@ -8,6 +8,7 @@ export const INSIGHT_TYPES = {
   SPIKE: 'SPIKE',
   DUPLICATE: 'DUPLICATE',
   DEDUCTION: 'DEDUCTION',
+  YOY_COMPARISON: 'YOY_COMPARISON',
 } as const;
 
 export type InsightType = (typeof INSIGHT_TYPES)[keyof typeof INSIGHT_TYPES];
@@ -60,4 +61,15 @@ export const SPIKE_THRESHOLDS = {
   AVERAGE_MULTIPLIER: 2,
   DUPLICATE_WINDOW_HOURS: 24,
   SEVERITY_MULTIPLIER: 2,
+} as const;
+
+export const YOY_THRESHOLDS = {
+  /** Minimum percent change to trigger an insight (10%) */
+  MIN_CHANGE_PERCENT: 0.10,
+  /** Minimum data points needed per year */
+  MIN_TRANSACTIONS_PER_YEAR: 5,
+  /** Minimum years of data for seasonal pattern detection */
+  MIN_YEARS_FOR_PATTERNS: 2,
+  /** Severity score per 10% change */
+  SEVERITY_PER_10_PERCENT: 2,
 } as const;

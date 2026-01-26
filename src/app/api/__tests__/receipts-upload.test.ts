@@ -99,15 +99,28 @@ vi.mock('@/lib/receipt/receipt-storage', () => ({
 
 // Mock idempotency service
 const mockIdempotencyStore = new Map<string, { response: unknown; createdAt: Date }>();
+const mockIdempotencyLocks = new Set<string>();
 vi.mock('@/lib/idempotency', () => ({
     getUploadIdempotencyService: vi.fn().mockReturnValue({
-        check: vi.fn().mockImplementation(async (key: string) => {
-            const record = mockIdempotencyStore.get(key);
+        check: vi.fn().mockImplementation(async (userId: string, key: string) => {
+            const compositeKey = `${userId}:${key}`;
+            const record = mockIdempotencyStore.get(compositeKey);
             if (!record) return null;
-            return { key, response: record.response, createdAt: record.createdAt };
+            return { key, userId, response: record.response, createdAt: record.createdAt };
         }),
-        store: vi.fn().mockImplementation(async (key: string, response: unknown) => {
-            mockIdempotencyStore.set(key, { response, createdAt: new Date() });
+        store: vi.fn().mockImplementation(async (userId: string, key: string, response: unknown) => {
+            const compositeKey = `${userId}:${key}`;
+            mockIdempotencyStore.set(compositeKey, { response, createdAt: new Date() });
+        }),
+        acquireLock: vi.fn().mockImplementation(async (userId: string, key: string) => {
+            const compositeKey = `${userId}:${key}`;
+            if (mockIdempotencyLocks.has(compositeKey)) return false;
+            mockIdempotencyLocks.add(compositeKey);
+            return true;
+        }),
+        releaseLock: vi.fn().mockImplementation(async (userId: string, key: string) => {
+            const compositeKey = `${userId}:${key}`;
+            mockIdempotencyLocks.delete(compositeKey);
         }),
     }),
 }));
@@ -348,6 +361,7 @@ describe('Receipt Upload API', () => {
     describe('Idempotency', () => {
         beforeEach(() => {
             mockIdempotencyStore.clear();
+            mockIdempotencyLocks.clear();
         });
 
         it('should process normally when no idempotency key is provided', async () => {
@@ -385,9 +399,9 @@ describe('Receipt Upload API', () => {
             const response = await POST(request);
             expect(response.status).toBe(200);
 
-            // Verify the response was stored
-            expect(mockIdempotencyStore.has(idempotencyKey)).toBe(true);
-            const stored = mockIdempotencyStore.get(idempotencyKey);
+            // Verify the response was stored (key is scoped by userId)
+            expect(mockIdempotencyStore.has(`user-1:${idempotencyKey}`)).toBe(true);
+            const stored = mockIdempotencyStore.get(`user-1:${idempotencyKey}`);
             expect(stored?.response).toMatchObject({
                 body: { success: true },
                 status: 200,
@@ -414,7 +428,7 @@ describe('Receipt Upload API', () => {
                     extracted: null,
                 },
             };
-            mockIdempotencyStore.set(idempotencyKey, {
+            mockIdempotencyStore.set(`user-1:${idempotencyKey}`, {
                 response: { body: cachedBody, status: 200 },
                 createdAt: new Date(),
             });
@@ -439,6 +453,36 @@ describe('Receipt Upload API', () => {
 
             // Should have the replay header
             expect(response.headers.get('X-Idempotent-Replayed')).toBe('true');
+        });
+
+        it('should return 409 for duplicate in-flight idempotency key', async () => {
+            const { getAuthUser } = await import('@/lib/api-utils');
+            vi.mocked(getAuthUser).mockResolvedValue({ id: 'user-1', email: 'test@test.com', name: 'Test' });
+
+            const idempotencyKey = 'in-flight-key';
+            mockIdempotencyLocks.add(`user-1:${idempotencyKey}`);
+
+            const formData = new FormData();
+            const file = createMockFile('receipt.jpg', 'image/jpeg', 'test content');
+            formData.append('file', file);
+
+            const request = makeRequest(
+                'http://localhost:3000/api/receipts/upload',
+                formData,
+                { 'X-Idempotency-Key': idempotencyKey }
+            );
+
+            const response = await POST(request);
+            expect(response.status).toBe(409);
+
+            const body = await response.json();
+            expect(body).toMatchObject({
+                error: 'Request already in progress',
+                code: 'DUPLICATE_REQUEST_IN_FLIGHT',
+            });
+
+            const { storeReceiptBytes } = await import('@/lib/receipt/receipt-storage');
+            expect(vi.mocked(storeReceiptBytes)).not.toHaveBeenCalled();
         });
 
         it('should store response for async uploads with idempotency key', async () => {
@@ -470,9 +514,9 @@ describe('Receipt Upload API', () => {
             const response = await POST(request);
             expect(response.status).toBe(202);
 
-            // Verify the response was stored
-            expect(mockIdempotencyStore.has(idempotencyKey)).toBe(true);
-            const stored = mockIdempotencyStore.get(idempotencyKey);
+            // Verify the response was stored (key is scoped by userId)
+            expect(mockIdempotencyStore.has(`user-1:${idempotencyKey}`)).toBe(true);
+            const stored = mockIdempotencyStore.get(`user-1:${idempotencyKey}`);
             expect(stored?.response).toMatchObject({
                 body: { success: true, async: true },
                 status: 202,
@@ -496,7 +540,7 @@ describe('Receipt Upload API', () => {
                     pollUrl: '/api/receipts/jobs/cached-job-id',
                 },
             };
-            mockIdempotencyStore.set(idempotencyKey, {
+            mockIdempotencyStore.set(`user-1:${idempotencyKey}`, {
                 response: { body: cachedBody, status: 202 },
                 createdAt: new Date(),
             });

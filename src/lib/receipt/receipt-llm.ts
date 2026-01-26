@@ -7,6 +7,7 @@ import { logger } from '@/lib/logger';
 import { ReceiptExtraction, ReceiptItem, calculateReceiptConfidence } from './receipt-ocr';
 import { arrayBufferToBase64 } from './receipt-utils';
 import { withRetry } from '@/lib/llm/retry';
+import { withCircuitBreaker } from '@/lib/llm/circuit-breaker';
 import { checkAndRecordUsage, checkBudgetBeforeCall } from '@/lib/llm/cost-tracker';
 import { enforceRateLimit } from '@/lib/llm/rate-limiter';
 import { getCachedExtraction, cacheExtraction } from './receipt-cache';
@@ -101,16 +102,23 @@ export async function extractReceiptWithLLM(options: {
         userId,
     };
 
-    // Use retry wrapper for API calls
-    const result = await withRetry(
+    // Use circuit breaker (outer) and retry (inner) wrappers for API calls
+    // Circuit breaker: fail fast when provider is unhealthy
+    // Retry: handle transient failures with exponential backoff
+    const result = await withCircuitBreaker(
+        provider.name,
         async () => {
-            if (provider.name === 'anthropic') {
-                return callAnthropic(callOptions);
-            }
-            return callOpenAI(callOptions);
-        },
-        {},
-        `Receipt extraction (${provider.name})`
+            return await withRetry(
+                async () => {
+                    if (provider.name === 'anthropic') {
+                        return callAnthropic(callOptions);
+                    }
+                    return callOpenAI(callOptions);
+                },
+                {},
+                `Receipt extraction (${provider.name})`
+            );
+        }
     );
 
     // Cache the result
