@@ -4,9 +4,42 @@ import type { DeductionContext, DeductionMatch, DeductionRule } from "./types";
 
 const DEFAULT_MIN_CONFIDENCE = 0.45;
 
+/** Default priority for built-in rules */
+export const DEFAULT_BUILTIN_PRIORITY = 0;
+
+/** Default priority for custom user rules (higher = evaluated first) */
+export const DEFAULT_CUSTOM_PRIORITY = 100;
+
 export type MatchOptions = {
   minConfidence?: number;
+  /** Custom user-defined rules to merge with built-in rules */
+  customRules?: DeductionRule[];
 };
+
+/**
+ * Merges built-in and custom rules, sorted by priority (highest first)
+ * Custom rules default to higher priority than built-in rules
+ */
+function mergeAndSortRules(customRules: DeductionRule[] = []): DeductionRule[] {
+  // Add default priority to built-in rules if not set
+  const builtInWithPriority = DEDUCTION_RULES.map(rule => ({
+    ...rule,
+    priority: rule.priority ?? DEFAULT_BUILTIN_PRIORITY,
+    isCustom: false,
+  }));
+
+  // Add default priority to custom rules if not set
+  const customWithPriority = customRules.map(rule => ({
+    ...rule,
+    priority: rule.priority ?? DEFAULT_CUSTOM_PRIORITY,
+    isCustom: true,
+  }));
+
+  // Combine and sort by priority (descending)
+  return [...builtInWithPriority, ...customWithPriority].sort(
+    (a, b) => (b.priority ?? 0) - (a.priority ?? 0)
+  );
+}
 
 export function matchDeductionRules(
   transaction: Transaction,
@@ -18,7 +51,9 @@ export function matchDeductionRules(
   const description = (transaction.description ?? "").toLowerCase();
   const matches: DeductionMatch[] = [];
 
-  for (const rule of DEDUCTION_RULES) {
+  const allRules = mergeAndSortRules(options.customRules);
+
+  for (const rule of allRules) {
     if (!isRuleEligible(rule, context)) continue;
 
     const keywordStats = scoreKeywordMatches(rule, merchant, description);
@@ -43,10 +78,21 @@ export function matchDeductionRules(
       potentialDeduction,
       merchant: transaction.merchant,
       description: transaction.description,
+      isCustom: rule.isCustom,
     });
   }
 
-  return matches.sort((a, b) => b.confidence - a.confidence);
+  // Sort by confidence, using priority as tiebreaker when confidence is within 5%
+  return matches.sort((a, b) => {
+    const confDiff = b.confidence - a.confidence;
+    if (Math.abs(confDiff) < 0.05) {
+      // Within 5% confidence threshold, use priority as tiebreaker
+      const aPriority = allRules.find(r => r.id === a.ruleId)?.priority ?? 0;
+      const bPriority = allRules.find(r => r.id === b.ruleId)?.priority ?? 0;
+      return bPriority - aPriority;
+    }
+    return confDiff;
+  });
 }
 
 type KeywordStats = {
@@ -156,4 +202,35 @@ function roundCurrency(value: number): number {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
+}
+
+/**
+ * Converts a Prisma CustomDeductionRule record to the DeductionRule format
+ * used by the rules engine
+ */
+export function convertPrismaRuleToDeductionRule(prismaRule: {
+  id: string;
+  name: string;
+  category: string;
+  keywords: string[];
+  deductionPercent: { toNumber: () => number } | number;
+  irsCategory: string;
+  baseConfidence: { toNumber: () => number } | number;
+  priority: number;
+  isActive: boolean;
+}): DeductionRule {
+  return {
+    id: prismaRule.id,
+    category: prismaRule.category as DeductionRule["category"],
+    keywords: prismaRule.keywords,
+    deductionPercent: typeof prismaRule.deductionPercent === 'number'
+      ? prismaRule.deductionPercent
+      : prismaRule.deductionPercent.toNumber(),
+    irsCategory: prismaRule.irsCategory,
+    baseConfidence: typeof prismaRule.baseConfidence === 'number'
+      ? prismaRule.baseConfidence
+      : prismaRule.baseConfidence.toNumber(),
+    priority: prismaRule.priority,
+    isCustom: true,
+  };
 }

@@ -3,6 +3,7 @@ import { matchDeductionRules } from "./rules-engine";
 import type {
   DeductionCategory,
   DeductionContext,
+  DeductionRule,
   DeductionSummary,
   DeductionSummaryResult,
 } from "./types";
@@ -20,15 +21,28 @@ type Aggregate = {
   matchCount: number;
 };
 
+export type BuildDeductionSummaryOptions = {
+  /** User-defined custom rules to include in matching */
+  customRules?: DeductionRule[];
+};
+
 export function buildDeductionSummary(
   transactions: Transaction[],
-  context: DeductionContext = {}
+  context: DeductionContext = {},
+  options: BuildDeductionSummaryOptions = {}
 ): DeductionSummaryResult {
+  // Filter out INCOME transactions - they're not eligible for deductions
+  const eligibleTransactions = transactions.filter(
+    (t) => t.type !== "INCOME"
+  );
+
   const aggregates = new Map<DeductionCategory, Aggregate>();
   const estimatedTaxRate = normalizeTaxRate(context.estimatedTaxRate);
 
-  for (const transaction of transactions) {
-    const matches = matchDeductionRules(transaction, context);
+  for (const transaction of eligibleTransactions) {
+    const matches = matchDeductionRules(transaction, context, {
+      customRules: options.customRules,
+    });
     if (matches.length === 0) continue;
 
     const bestMatch = matches[0];

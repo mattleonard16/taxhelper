@@ -25,6 +25,10 @@ export type DeductionRule = {
   irsCategory: string;
   baseConfidence: number;
   requires?: Array<keyof DeductionContext>;
+  /** Higher priority rules are evaluated first (custom rules default to 100) */
+  priority?: number;
+  /** Indicates if this is a user-defined custom rule */
+  isCustom?: boolean;
 };
 
 export type DeductionMatch = {
@@ -39,6 +43,8 @@ export type DeductionMatch = {
   potentialDeduction: number;
   merchant: string | null;
   description: string | null;
+  /** Indicates if this match came from a user-defined custom rule */
+  isCustom?: boolean;
 };
 
 export type DeductionSummary = {
