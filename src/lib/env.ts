@@ -64,6 +64,17 @@ export function validateEnv(): EnvConfig {
         );
     }
 
+    // Validate NEXTAUTH_SECRET entropy - throw in production, warn in development
+    const secret = process.env.NEXTAUTH_SECRET;
+    if (secret && secret.length < 32) {
+        const message = 'NEXTAUTH_SECRET must be at least 32 characters for security. ' +
+            'Generate a secure secret with: openssl rand -base64 32';
+        if (process.env.NODE_ENV === 'production') {
+            throw new Error(message);
+        }
+        warnings.push(message);
+    }
+
     // Warn about missing Google OAuth
     if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
         warnings.push('Google OAuth not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to enable Google sign-in.');
