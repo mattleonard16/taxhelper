@@ -8,6 +8,9 @@ vi.mock("@/lib/prisma", () => ({
     user: {
       findUnique: vi.fn(),
     },
+    customDeductionRule: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
   },
 }));
 

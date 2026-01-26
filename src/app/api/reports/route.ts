@@ -69,6 +69,16 @@ export async function GET(request: NextRequest) {
                     },
                 },
                 orderBy: { date: "asc" },
+                select: {
+                    id: true,
+                    date: true,
+                    type: true,
+                    description: true,
+                    merchant: true,
+                    totalAmount: true,
+                    taxAmount: true,
+                    currency: true,
+                },
             }),
             prisma.user.findUnique({
                 where: { id: user.id },

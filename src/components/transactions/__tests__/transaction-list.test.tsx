@@ -79,7 +79,7 @@ describe('TransactionList', () => {
 
     // Check type badges are rendered
     expect(screen.getByText('Sales')).toBeInTheDocument();
-    expect(screen.getByText('Income')).toBeInTheDocument();
+    expect(screen.getByText('Income Tax')).toBeInTheDocument();
     expect(screen.getByText('Other')).toBeInTheDocument();
   });
 

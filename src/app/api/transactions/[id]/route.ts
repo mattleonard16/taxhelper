@@ -20,10 +20,29 @@ export async function GET(
     }
     userId = user.id;
 
+    // Rate limiting for GET
+    const rateLimitResult = await checkRateLimit(user.id, RateLimitConfig.api);
+    if (!rateLimitResult.success) {
+      return attachRequestId(rateLimitedResponse(rateLimitResult), requestId);
+    }
+
     const { id } = await params;
 
     const transaction = await prisma.transaction.findFirst({
       where: { id, userId: user.id },
+      select: {
+        id: true,
+        date: true,
+        type: true,
+        description: true,
+        merchant: true,
+        totalAmount: true,
+        taxAmount: true,
+        currency: true,
+        categoryCode: true,
+        isDeductible: true,
+        priority: true,
+      },
     });
 
     if (!transaction) {
@@ -34,6 +53,10 @@ export async function GET(
       ...transaction,
       totalAmount: transaction.totalAmount.toString(),
       taxAmount: transaction.taxAmount.toString(),
+    });
+    response.headers.set("Cache-Control", "private, max-age=60, stale-while-revalidate=300");
+    rateLimitResult.headers.forEach((value, key) => {
+      response.headers.set(key, value);
     });
     response.headers.set("X-Request-Id", requestId);
     return response;
@@ -73,6 +96,7 @@ export async function PUT(
 
     const existing = await prisma.transaction.findFirst({
       where: { id, userId: user.id },
+      select: { id: true },
     });
 
     if (!existing) {
@@ -147,6 +171,7 @@ export async function DELETE(
 
     const existing = await prisma.transaction.findFirst({
       where: { id, userId: user.id },
+      select: { id: true },
     });
 
     if (!existing) {

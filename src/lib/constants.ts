@@ -8,13 +8,15 @@ import { TransactionType } from "@/types";
 export const TYPE_LABELS: Record<TransactionType, string> = {
   SALES_TAX: "Sales Tax",
   INCOME_TAX: "Income Tax",
+  INCOME: "Income",
   OTHER: "Other",
 };
 
 // Short type labels for compact displays
 export const TYPE_LABELS_SHORT: Record<TransactionType, string> = {
   SALES_TAX: "Sales",
-  INCOME_TAX: "Income",
+  INCOME_TAX: "Income Tax",
+  INCOME: "Income",
   OTHER: "Other",
 };
 
@@ -22,6 +24,7 @@ export const TYPE_LABELS_SHORT: Record<TransactionType, string> = {
 export const TYPE_COLORS: Record<TransactionType, string> = {
   SALES_TAX: "bg-chart-1/20 text-chart-1 border-chart-1/30",
   INCOME_TAX: "bg-chart-2/20 text-chart-2 border-chart-2/30",
+  INCOME: "bg-chart-4/20 text-chart-4 border-chart-4/30",
   OTHER: "bg-chart-3/20 text-chart-3 border-chart-3/30",
 };
 

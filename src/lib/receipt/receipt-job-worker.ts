@@ -83,6 +83,7 @@ export async function processReceiptJob(
     });
 
     let shouldForceReview = false;
+    let dataToUse = extracted;
 
     // If validation fails, sanitize the data and flag for review
     if (!validationResult.valid) {
@@ -92,6 +93,7 @@ export async function processReceiptJob(
       });
 
       // Use sanitized data and force NEEDS_REVIEW status
+      dataToUse = sanitized.extraction;
       shouldForceReview = sanitized.hadErrors;
 
       logger.info("Receipt extraction validated with sanitization", {
@@ -102,18 +104,18 @@ export async function processReceiptJob(
       });
     }
 
-    // Convert extracted data to storage format
+    // Convert extracted data to storage format (using sanitized data if validation failed)
     const data: ExtractedReceiptData = {
-      merchant: extracted.merchant,
-      date: extracted.date ? new Date(extracted.date) : null,
-      totalAmount: extracted.total,
-      taxAmount: extracted.tax,
-      items: extracted.items as unknown as Record<string, unknown>[],
+      merchant: dataToUse.merchant,
+      date: dataToUse.date ? new Date(dataToUse.date) : null,
+      totalAmount: dataToUse.total,
+      taxAmount: dataToUse.tax,
+      items: dataToUse.items as unknown as Record<string, unknown>[],
       currency: null, // Currency not extracted by OCR/LLM yet
-      category: extracted.category ?? null,
-      categoryCode: extracted.categoryCode ?? null,
-      isDeductible: extracted.isDeductible ?? false,
-      extractionConfidence: extracted.confidence,
+      category: dataToUse.category ?? null,
+      categoryCode: dataToUse.categoryCode ?? null,
+      isDeductible: dataToUse.isDeductible ?? false,
+      extractionConfidence: dataToUse.confidence,
     };
 
     // Determine status based on extraction confidence or validation errors

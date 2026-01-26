@@ -24,7 +24,7 @@ const batchUpdateSchema = z.object({
     category: z.string().max(100).optional(),
     categoryCode: z.enum(CATEGORY_CODES).optional(),
     isDeductible: z.boolean().optional(),
-    type: z.enum(["SALES_TAX", "INCOME_TAX", "OTHER"]).optional(),
+    type: z.enum(["SALES_TAX", "INCOME_TAX", "INCOME", "OTHER"]).optional(),
   }).refine(
     (updates) => Object.keys(updates).length > 0,
     { message: "At least one update field is required" }

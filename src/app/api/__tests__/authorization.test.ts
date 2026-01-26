@@ -118,6 +118,19 @@ describe("Authorization Security Tests", () => {
       // Verify the query included userId constraint
       expect(prisma.transaction.findFirst).toHaveBeenCalledWith({
         where: { id: "tx_belongs_to_user_a", userId: USER_B.id },
+        select: {
+          id: true,
+          date: true,
+          type: true,
+          description: true,
+          merchant: true,
+          totalAmount: true,
+          taxAmount: true,
+          currency: true,
+          categoryCode: true,
+          isDeductible: true,
+          priority: true,
+        },
       });
     });
 
