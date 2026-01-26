@@ -3,7 +3,7 @@ import { getAuthUser, ApiErrors, getRequestId, attachRequestId } from "@/lib/api
 import { checkRateLimit, RateLimitConfig, rateLimitedResponse } from "@/lib/rate-limit";
 import { insightsQuerySchema } from "@/lib/schemas";
 import { createTransactionRepository } from "@/lib/insights/transaction-repository";
-import { buildDeductionSummary } from "@/lib/deductions";
+import { buildDeductionSummary, convertPrismaRuleToDeductionRule } from "@/lib/deductions";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 
@@ -46,15 +46,25 @@ export async function GET(request: NextRequest) {
     const transactionRepository = createTransactionRepository();
     const transactions = await transactionRepository.listByUserSince(user.id, fromDate);
 
-    const userPreferences = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: {
-        isFreelancer: true,
-        worksFromHome: true,
-        hasHealthInsurance: true,
-        defaultTaxRate: true,
-      },
-    });
+    // Fetch user preferences and custom rules in parallel
+    const [userPreferences, customRulesRaw] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: user.id },
+        select: {
+          isFreelancer: true,
+          worksFromHome: true,
+          hasHealthInsurance: true,
+          defaultTaxRate: true,
+        },
+      }),
+      prisma.customDeductionRule.findMany({
+        where: { userId: user.id, isActive: true },
+        orderBy: { priority: "desc" },
+      }),
+    ]);
+
+    // Convert Prisma rules to DeductionRule format
+    const customRules = customRulesRaw.map(convertPrismaRuleToDeductionRule);
 
     // Use user's tax rate if set (including 0%), otherwise will fall back to 25% default
     // Use null check instead of truthiness to handle 0% correctly
@@ -62,12 +72,16 @@ export async function GET(request: NextRequest) {
       ? Number(userPreferences.defaultTaxRate)
       : undefined;
 
-    const summary = buildDeductionSummary(transactions, {
-      isFreelancer: userPreferences?.isFreelancer ?? undefined,
-      worksFromHome: userPreferences?.worksFromHome ?? undefined,
-      hasHealthInsurance: userPreferences?.hasHealthInsurance ?? undefined,
-      estimatedTaxRate: userTaxRate,
-    });
+    const summary = buildDeductionSummary(
+      transactions,
+      {
+        isFreelancer: userPreferences?.isFreelancer ?? undefined,
+        worksFromHome: userPreferences?.worksFromHome ?? undefined,
+        hasHealthInsurance: userPreferences?.hasHealthInsurance ?? undefined,
+        estimatedTaxRate: userTaxRate,
+      },
+      { customRules }
+    );
 
     // Determine the effective tax rate used for calculation display
     const effectiveTaxRate = userTaxRate !== undefined ? userTaxRate : 0.25;

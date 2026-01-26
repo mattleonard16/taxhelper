@@ -50,6 +50,11 @@ export async function GET(request: NextRequest) {
         hasHealthInsurance: true,
       },
     });
+
+    if (!userPreferences) {
+      return attachRequestId(ApiErrors.notFound("User"), requestId);
+    }
+
     const insights = await getInsights(user.id, range, {
       forceRefresh,
       userContext: {

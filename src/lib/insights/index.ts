@@ -56,3 +56,7 @@ export { detectQuietLeaks } from './quiet-leaks';
 export { detectTaxDrag } from './tax-drag';
 export { detectSpikes } from './spikes';
 export { detectDeductionInsights } from './deductions';
+
+// YoY comparison exports
+export { detectYoYInsights, formatYoYResponse, type YoYInsightResult } from './yoy-comparison';
+export { createYoYRepository, type YearlyMetrics, type YoYComparison, type SeasonalPattern } from './yoy-repository';
