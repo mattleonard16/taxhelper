@@ -25,6 +25,16 @@ export async function GET(request: NextRequest) {
     const templates = await prisma.taxTemplate.findMany({
       where: { userId: user.id },
       orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+      select: {
+        id: true,
+        label: true,
+        merchant: true,
+        taxRate: true,
+        type: true,
+        isDefault: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
 
     const response = NextResponse.json({

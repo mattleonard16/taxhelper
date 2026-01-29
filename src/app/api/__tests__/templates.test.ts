@@ -118,6 +118,16 @@ describe("templates API routes", () => {
       expect(prismaTaxTemplate.findMany).toHaveBeenCalledWith({
         where: { userId: user.id },
         orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+        select: {
+          id: true,
+          label: true,
+          merchant: true,
+          taxRate: true,
+          type: true,
+          isDefault: true,
+          createdAt: true,
+          updatedAt: true,
+        },
       });
 
       const json = await response.json();
