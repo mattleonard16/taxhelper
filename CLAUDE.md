@@ -100,10 +100,10 @@ Development auth (enables dev login button):
 ## Project Notes
 
 ### Current Priorities
-1. Add `select` clauses to API queries for performance
-2. NPM vulnerabilities in prisma dev dependencies (non-production)
+1. NPM vulnerabilities in prisma dev dependencies (non-production)
 
 ### Recent Work
+- SELECT clause optimizations for recurring, templates, and export API routes
 - Password validation: 12 char minimum
 - Magic byte validation for file uploads
 - Reports route uses Prisma `aggregate()`

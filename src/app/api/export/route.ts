@@ -102,6 +102,16 @@ export async function GET(request: NextRequest) {
                     },
                 },
                 orderBy: { date: 'asc' },
+                select: {
+                    id: true,
+                    date: true,
+                    merchant: true,
+                    description: true,
+                    totalAmount: true,
+                    taxAmount: true,
+                    type: true,
+                    receiptPath: true,
+                },
             });
 
             if (transactions.length === 0) {
@@ -122,7 +132,7 @@ export async function GET(request: NextRequest) {
                 totalAmount: t.totalAmount.toString(),
                 taxAmount: t.taxAmount.toString(),
                 type: t.type,
-                receiptPath: (t as { receiptPath?: string | null }).receiptPath ?? null,
+                receiptPath: t.receiptPath ?? null,
             }));
 
             const csv = generateTaxSeasonCSV(csvTransactions, { includeSummary: includeSummary ?? true });
@@ -226,6 +236,16 @@ export async function GET(request: NextRequest) {
                     id: { in: uniqueIds },
                 },
                 orderBy: { date: 'asc' },
+                select: {
+                    id: true,
+                    date: true,
+                    merchant: true,
+                    description: true,
+                    totalAmount: true,
+                    taxAmount: true,
+                    type: true,
+                    receiptPath: true,
+                },
             });
 
             if (transactions.length === 0) {
@@ -246,7 +266,7 @@ export async function GET(request: NextRequest) {
                 totalAmount: t.totalAmount.toString(),
                 taxAmount: t.taxAmount.toString(),
                 type: t.type,
-                receiptPath: (t as { receiptPath?: string | null }).receiptPath ?? null,
+                receiptPath: t.receiptPath ?? null,
             }));
 
             const csv = generateTaxSeasonCSV(csvTransactions, {
@@ -302,6 +322,16 @@ export async function GET(request: NextRequest) {
             const transactions = await prisma.transaction.findMany({
                 where,
                 orderBy: { date: 'asc' },
+                select: {
+                    id: true,
+                    date: true,
+                    merchant: true,
+                    description: true,
+                    totalAmount: true,
+                    taxAmount: true,
+                    type: true,
+                    receiptPath: true,
+                },
             });
 
             if (transactions.length === 0) {
@@ -346,7 +376,7 @@ export async function GET(request: NextRequest) {
                 totalAmount: t.totalAmount.toString(),
                 taxAmount: t.taxAmount.toString(),
                 type: t.type,
-                receiptPath: (t as { receiptPath?: string | null }).receiptPath ?? null,
+                receiptPath: t.receiptPath ?? null,
             }));
 
             const csv = generateTaxSeasonCSV(csvTransactions);
