@@ -40,6 +40,23 @@ export async function GET(request: NextRequest) {
         const recurring = await prisma.recurringTransaction.findMany({
             where: { userId: user.id },
             orderBy: { nextRunDate: "asc" },
+            select: {
+                id: true,
+                label: true,
+                description: true,
+                merchant: true,
+                amount: true,
+                taxRate: true,
+                type: true,
+                currency: true,
+                frequency: true,
+                dayOfMonth: true,
+                nextRunDate: true,
+                lastRunDate: true,
+                isActive: true,
+                createdAt: true,
+                updatedAt: true,
+            },
         });
 
         const response = NextResponse.json({
